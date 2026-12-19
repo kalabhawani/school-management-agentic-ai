@@ -1,10 +1,11 @@
 
 import os
-from pathlib import Path
 
+from pathlib import Path
 from dotenv import load_dotenv
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
 load_dotenv(PROJECT_ROOT / ".env")
 
 APP_NAME = os.getenv(
@@ -21,8 +22,27 @@ OLLAMA_MODEL = os.getenv(
     "OLLAMA_MODEL",
     "qwen3:4b",
 )
+
 DATABASE_USER = os.getenv("DATABASE_USER", "school_admin")
-DATABASE_PASSWORD = os.getenv("DATABASE_PASSWORD", "")
+DATABASE_PASSWORD = os.getenv("DATABASE_PASSWORD", "Pass@123")
 DATABASE_HOST = os.getenv("DATABASE_HOST", "localhost")
 DATABASE_PORT = os.getenv("DATABASE_PORT", "5432")
 DATABASE_NAME = os.getenv("DATABASE_NAME", "school_management")
+
+# JWT Authentication Configuration
+
+JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "")
+
+JWT_ALGORITHM = "HS256"
+
+ACCESS_TOKEN_EXPIRE_MINUTES = int(
+    os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "15")
+)
+
+REFRESH_TOKEN_EXPIRE_DAYS = int(
+    os.getenv("REFRESH_TOKEN_EXPIRE_DAYS", "7")
+)
+
+COOKIE_SECURE = os.getenv(
+    "COOKIE_SECURE", "false"
+).lower() == "true"

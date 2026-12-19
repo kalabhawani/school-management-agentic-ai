@@ -16,9 +16,10 @@ router = APIRouter(
 @router.get("/status")
 async def agent_status():
     return {
-        "agent": "orchestrator",
+       "agent": "orchestrator",
         "status": "ready",
-        "mode": "planning_only",
+        "mode": "planning_and_validation_only",
+        "coding_agent_enabled": False,
     }
 
 

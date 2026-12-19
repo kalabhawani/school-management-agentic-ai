@@ -3,7 +3,11 @@ uvicorn[standard]
 httpx
 python-dotenv
 pydantic
-sqlalchemy
+sqlalchemy>=2.0,<3
 psycopg[binary]
 alembic
 langgraph
+pytest>=8,<10
+pwdlib[argon2]
+PyJWT
+email-validator

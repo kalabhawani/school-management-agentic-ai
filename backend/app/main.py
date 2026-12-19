@@ -5,6 +5,7 @@ from app.database.connection import check_database_connection
 from app.config import APP_NAME
 from app.api.agent import router as agent_router
 from app.llm.ollama_client import ollama_client
+from app.api.auth import router as auth_router
 
 app = FastAPI(
     title=APP_NAME,
@@ -20,6 +21,7 @@ app.add_middleware(
 )
 
 app.include_router(agent_router)
+app.include_router(auth_router)
 
 
 @app.get("/")
