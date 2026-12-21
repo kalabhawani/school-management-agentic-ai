@@ -34,3 +34,16 @@ dist/
 # Logs
 *.log
 build/
+
+# Agent runtime data
+.agent_state/
+.agent_backups/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Frontend
+node_modules/
+.next/

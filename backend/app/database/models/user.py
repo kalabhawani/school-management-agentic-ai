@@ -63,8 +63,8 @@ class User(Base):
 
     __table_args__ = (
         CheckConstraint(
-            "role = 'SUPER_ADMIN'",
-            name="ck_users_role_super_admin",
+            "role IN ('SUPER_ADMIN', 'ADMIN', 'FACULTY')",
+            name="ck_users_role_allowed",
         ),
         Index(
             "uq_users_email_lower",

@@ -77,11 +77,45 @@ Make every requirement specific and testable.
 
 class ProductAgent:
 
-    async def process_task(self, task: str):
+    async def process_task(
+        self,
+        task: str,
+        existing_requirements: str | None = None,
+        revision_feedback: str | None = None,
+    ):
+
+        user_prompt = f"""
+ORIGINAL USER REQUEST:
+{task}
+"""
+
+        if existing_requirements:
+            user_prompt += f"""
+
+EXISTING PRODUCT REQUIREMENTS:
+{existing_requirements}
+
+Revise these existing requirements rather than starting from scratch.
+Preserve all valid requirements and confirmed decisions.
+"""
+
+        if revision_feedback:
+            user_prompt += f"""
+
+VALIDATION AGENT REVISION FEEDBACK:
+{revision_feedback}
+
+REVISION INSTRUCTIONS:
+1. Address every Product Agent issue identified in the feedback.
+2. Do not modify unrelated requirements unnecessarily.
+3. Do not violate confirmed Phase 1 decisions.
+4. Do not introduce unapproved features or infrastructure.
+5. Clearly identify any remaining open questions.
+"""
 
         return await ollama_client.generate(
             system_prompt=PRODUCT_SYSTEM_PROMPT,
-            user_prompt=task,
+            user_prompt=user_prompt,
         )
 
 
