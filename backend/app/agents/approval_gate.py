@@ -1,5 +1,7 @@
 
 import hashlib
+import hmac
+import json
 import sqlite3
 import uuid
 
@@ -15,23 +17,22 @@ class ApprovalError(Exception):
 class ApprovalGate:
 
     APPROVAL_EXPIRY_MINUTES = 30
+    PAYLOAD_SCHEMA_VERSION = 1
 
     def __init__(self):
 
         self.project_root = Path(__file__).resolve().parents[3]
 
         self.state_directory = self.project_root / ".agent_state"
+        self.state_directory.mkdir(parents=True, exist_ok=True)
 
-        self.state_directory.mkdir(
-            parents=True,
-            exist_ok=True,
-        )
-
-        self.database_path = (
-            self.state_directory / "approvals.sqlite3"
-        )
+        self.database_path = self.state_directory / "approvals.sqlite3"
 
         self._initialize_database()
+
+    # --------------------------------------------------
+    # TIME AND HASHING
+    # --------------------------------------------------
 
     @staticmethod
     def _now():
@@ -49,13 +50,81 @@ class ApprovalGate:
             plan.encode("utf-8")
         ).hexdigest()
 
+    @classmethod
+    def _hash_implementation_payload(cls, payload) -> str | None:
+        """
+        Create a deterministic hash of the complete implementation
+        payload.
+
+        The payload should eventually contain:
+        - task
+        - product_requirements
+        - frontend_plan
+        - backend_plan
+        - approved_files manifest
+        - authorization_version
+        """
+
+        if payload is None:
+            return None
+
+        if not isinstance(payload, dict):
+            raise ApprovalError(
+                "Implementation payload must be a dictionary."
+            )
+
+        try:
+
+            canonical_payload = json.dumps(
+                {
+                    "schema_version": cls.PAYLOAD_SCHEMA_VERSION,
+                    "implementation_payload": payload,
+                },
+                sort_keys=True,
+                separators=(",", ":"),
+                ensure_ascii=False,
+                allow_nan=False,
+            )
+
+        except (TypeError, ValueError) as error:
+
+            raise ApprovalError(
+                f"Implementation payload is not valid JSON data: {error}"
+            ) from error
+
+        return hashlib.sha256(
+            canonical_payload.encode("utf-8")
+        ).hexdigest()
+
+    @staticmethod
+    def _hashes_match(expected, actual):
+
+        if expected is None or actual is None:
+            return expected is actual
+
+        return hmac.compare_digest(
+            expected,
+            actual,
+        )
+
+    # --------------------------------------------------
+    # INPUT VALIDATION
+    # --------------------------------------------------
+
     @staticmethod
     def _validate_identity(identity, message):
 
         if not isinstance(identity, str) or not identity.strip():
             raise ApprovalError(message)
 
-        return identity.strip()
+        identity = identity.strip()
+
+        if len(identity) > 255:
+            raise ApprovalError(
+                "Identity cannot exceed 255 characters."
+            )
+
+        return identity
 
     @staticmethod
     def _validate_approval_id(approval_id):
@@ -71,6 +140,21 @@ class ApprovalGate:
         return approval_id.strip()
 
     @staticmethod
+    def _validate_reason(value, message):
+
+        if not isinstance(value, str) or not value.strip():
+            raise ApprovalError(message)
+
+        value = value.strip()
+
+        if len(value) > 10000:
+            raise ApprovalError(
+                "Approval feedback cannot exceed 10000 characters."
+            )
+
+        return value
+
+    @staticmethod
     def _validate_expiration(row):
 
         expires_at = row["expires_at"]
@@ -81,14 +165,16 @@ class ApprovalGate:
             )
 
         try:
+
             expiry_time = datetime.fromisoformat(
                 expires_at
             )
 
-        except (ValueError, TypeError):
+        except (ValueError, TypeError) as error:
+
             raise ApprovalError(
                 "Approval expiration timestamp is invalid."
-            )
+            ) from error
 
         if expiry_time.tzinfo is None:
             raise ApprovalError(
@@ -102,7 +188,21 @@ class ApprovalGate:
                 "Approval has expired. Human approval is required again."
             )
 
+    # --------------------------------------------------
+    # DATABASE
+    # --------------------------------------------------
+
+    
     def _connect(self):
+        """
+        Return a connection to the current database.
+
+        Ensure the schema exists for the current database path.
+        This also handles tests that replace database_path after
+        the ApprovalGate instance has been created.
+        """
+
+        self._initialize_database()
 
         connection = sqlite3.connect(
             self.database_path,
@@ -115,91 +215,119 @@ class ApprovalGate:
         return connection
 
     def _initialize_database(self):
+        """
+        Initialize or migrate the approval database.
 
-        with closing(self._connect()) as connection:
+        Uses a direct SQLite connection instead of _connect()
+        to avoid recursive initialization.
+        """
+
+        self.state_directory.mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+
+        connection = sqlite3.connect(
+            self.database_path,
+            timeout=30,
+            isolation_level=None,
+        )
+
+        connection.row_factory = sqlite3.Row
+
+        try:
 
             connection.execute("BEGIN IMMEDIATE")
 
-            try:
+            connection.execute("""
+                CREATE TABLE IF NOT EXISTS implementation_approvals (
+                    approval_id TEXT PRIMARY KEY,
+                    plan_hash TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    created_by TEXT NOT NULL,
+                    approved_by TEXT,
+                    created_at TEXT NOT NULL,
+                    approved_at TEXT,
+                    consumed_at TEXT,
+                    expires_at TEXT,
+                    payload_hash TEXT
+                )
+            """)
 
+            columns = {
+                row["name"]
+                for row in connection.execute(
+                    "PRAGMA table_info(implementation_approvals)"
+                ).fetchall()
+            }
+
+            if "expires_at" not in columns:
                 connection.execute("""
-                    CREATE TABLE IF NOT EXISTS implementation_approvals (
-                        approval_id TEXT PRIMARY KEY,
-                        plan_hash TEXT NOT NULL,
-                        status TEXT NOT NULL,
-                        created_by TEXT NOT NULL,
-                        approved_by TEXT,
-                        created_at TEXT NOT NULL,
-                        approved_at TEXT,
-                        consumed_at TEXT,
-                        expires_at TEXT
-                    )
+                    ALTER TABLE implementation_approvals
+                    ADD COLUMN expires_at TEXT
                 """)
 
-                columns = {
-                    row["name"]
-                    for row in connection.execute(
-                        "PRAGMA table_info(implementation_approvals)"
-                    ).fetchall()
-                }
-
-                if "expires_at" not in columns:
-
-                    connection.execute("""
-                        ALTER TABLE implementation_approvals
-                        ADD COLUMN expires_at TEXT
-                    """)
-
-                # Legacy approvals use their original approval
-                # timestamp as expiration. They never receive
-                # a fresh approval validity period.
-
+            if "payload_hash" not in columns:
                 connection.execute("""
-                    UPDATE implementation_approvals
-                    SET expires_at = approved_at
-                    WHERE
-                        status = 'APPROVED'
-                        AND expires_at IS NULL
-                        AND approved_at IS NOT NULL
+                    ALTER TABLE implementation_approvals
+                    ADD COLUMN payload_hash TEXT
                 """)
 
-                # Legacy approvals without an approval timestamp
-                # cannot be trusted.
+            # Legacy approvals must not receive a fresh expiry period.
+            connection.execute("""
+                UPDATE implementation_approvals
+                SET expires_at = approved_at
+                WHERE
+                    status = 'APPROVED'
+                    AND expires_at IS NULL
+                    AND approved_at IS NOT NULL
+            """)
 
-                connection.execute("""
-                    UPDATE implementation_approvals
-                    SET status = 'EXPIRED'
-                    WHERE
-                        status = 'APPROVED'
-                        AND expires_at IS NULL
-                """)
+            # Legacy approvals without approval timestamps are invalid.
+            connection.execute("""
+                UPDATE implementation_approvals
+                SET status = 'EXPIRED'
+                WHERE
+                    status = 'APPROVED'
+                    AND expires_at IS NULL
+            """)
 
-                # Separate audit table preserves existing
-                # approval records and their original schema.
+            connection.execute("""
+                CREATE TABLE IF NOT EXISTS approval_audit_events (
+                    event_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    approval_id TEXT NOT NULL,
+                    event_type TEXT NOT NULL,
+                    actor TEXT NOT NULL,
+                    details TEXT,
+                    created_at TEXT NOT NULL
+                )
+            """)
 
-                connection.execute("""
-                    CREATE TABLE IF NOT EXISTS approval_audit_events (
-                        event_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                        approval_id TEXT NOT NULL,
-                        event_type TEXT NOT NULL,
-                        actor TEXT NOT NULL,
-                        details TEXT,
-                        created_at TEXT NOT NULL
-                    )
-                """)
+            connection.execute("""
+                CREATE INDEX IF NOT EXISTS
+                idx_approval_audit_events_approval_id
+                ON approval_audit_events(approval_id)
+            """)
 
-                connection.execute("""
-                    CREATE INDEX IF NOT EXISTS
-                    idx_approval_audit_events_approval_id
-                    ON approval_audit_events(approval_id)
-                """)
+            connection.execute("""
+                CREATE INDEX IF NOT EXISTS
+                idx_implementation_approvals_status
+                ON implementation_approvals(status)
+            """)
 
-                connection.commit()
+            connection.commit()
 
-            except Exception:
+        except Exception:
+            connection.rollback()
+            raise
 
-                connection.rollback()
-                raise
+        finally:
+            connection.close()
+
+
+    # --------------------------------------------------
+    # AUDIT
+    # --------------------------------------------------
 
     @staticmethod
     def _record_audit_event(
@@ -230,10 +358,15 @@ class ApprovalGate:
             ),
         )
 
+    # --------------------------------------------------
+    # CREATE APPROVAL
+    # --------------------------------------------------
+
     def create_approval(
         self,
         approved_plan: str,
         created_by: str = "orchestrator",
+        implementation_payload: dict | None = None,
     ) -> dict:
 
         created_by = self._validate_identity(
@@ -241,9 +374,15 @@ class ApprovalGate:
             "Approval creator identity is required.",
         )
 
-        approval_id = str(uuid.uuid4())
+        plan_hash = self._hash_plan(
+            approved_plan
+        )
 
-        plan_hash = self._hash_plan(approved_plan)
+        payload_hash = self._hash_implementation_payload(
+            implementation_payload
+        )
+
+        approval_id = str(uuid.uuid4())
 
         with closing(self._connect()) as connection:
 
@@ -260,9 +399,10 @@ class ApprovalGate:
                         plan_hash,
                         status,
                         created_by,
-                        created_at
+                        created_at,
+                        payload_hash
                     )
-                    VALUES (?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?)
                     """,
                     (
                         approval_id,
@@ -270,6 +410,7 @@ class ApprovalGate:
                         "PENDING",
                         created_by,
                         created_at,
+                        payload_hash,
                     ),
                 )
 
@@ -292,8 +433,13 @@ class ApprovalGate:
             "approval_id": approval_id,
             "status": "PENDING",
             "plan_hash": plan_hash,
+            "payload_hash": payload_hash,
             "created_at": created_at,
         }
+
+    # --------------------------------------------------
+    # APPROVE
+    # --------------------------------------------------
 
     def approve(
         self,
@@ -315,9 +461,6 @@ class ApprovalGate:
             connection.execute("BEGIN IMMEDIATE")
 
             try:
-
-                # Start the approval validity window only after
-                # acquiring the database write lock.
 
                 approved_at = datetime.now(timezone.utc)
 
@@ -380,6 +523,10 @@ class ApprovalGate:
 
         return dict(row)
 
+    # --------------------------------------------------
+    # REJECT
+    # --------------------------------------------------
+
     def reject(
         self,
         approval_id: str,
@@ -396,7 +543,7 @@ class ApprovalGate:
             "A human approver identity is required.",
         )
 
-        reason = self._validate_identity(
+        reason = self._validate_reason(
             reason,
             "A rejection reason is required.",
         )
@@ -450,6 +597,10 @@ class ApprovalGate:
 
         return dict(row)
 
+    # --------------------------------------------------
+    # REQUEST CHANGES
+    # --------------------------------------------------
+
     def request_changes(
         self,
         approval_id: str,
@@ -466,7 +617,7 @@ class ApprovalGate:
             "A human reviewer identity is required.",
         )
 
-        feedback = self._validate_identity(
+        feedback = self._validate_reason(
             feedback,
             "Change request feedback is required.",
         )
@@ -520,17 +671,28 @@ class ApprovalGate:
 
         return dict(row)
 
+    # --------------------------------------------------
+    # VERIFY APPROVAL
+    # --------------------------------------------------
+
     def verify_approval(
         self,
         approval_id: str,
         approved_plan: str,
+        implementation_payload: dict | None = None,
     ) -> dict:
 
         approval_id = self._validate_approval_id(
             approval_id
         )
 
-        plan_hash = self._hash_plan(approved_plan)
+        plan_hash = self._hash_plan(
+            approved_plan
+        )
+
+        payload_hash = self._hash_implementation_payload(
+            implementation_payload
+        )
 
         with closing(self._connect()) as connection:
 
@@ -555,27 +717,50 @@ class ApprovalGate:
                 "Human approval is required before implementation."
             )
 
-        if row["plan_hash"] != plan_hash:
+        if not self._hashes_match(
+            row["plan_hash"],
+            plan_hash,
+        ):
 
             raise ApprovalError(
                 "Approved plan has been modified."
+            )
+
+        if not self._hashes_match(
+            row["payload_hash"],
+            payload_hash,
+        ):
+
+            raise ApprovalError(
+                "Implementation payload does not match the approved payload."
             )
 
         self._validate_expiration(row)
 
         return dict(row)
 
+    # --------------------------------------------------
+    # CONSUME APPROVAL
+    # --------------------------------------------------
+
     def consume_approval(
         self,
         approval_id: str,
         approved_plan: str,
+        implementation_payload: dict | None = None,
     ) -> dict:
 
         approval_id = self._validate_approval_id(
             approval_id
         )
 
-        plan_hash = self._hash_plan(approved_plan)
+        plan_hash = self._hash_plan(
+            approved_plan
+        )
+
+        payload_hash = self._hash_implementation_payload(
+            implementation_payload
+        )
 
         with closing(self._connect()) as connection:
 
@@ -604,24 +789,30 @@ class ApprovalGate:
                         "Approval is invalid or already consumed."
                     )
 
-                if row["plan_hash"] != plan_hash:
+                if not self._hashes_match(
+                    row["plan_hash"],
+                    plan_hash,
+                ):
 
                     raise ApprovalError(
                         "Approved plan has been modified."
                     )
 
-                # First perform detailed validation for clear
-                # application-level error messages.
+                if not self._hashes_match(
+                    row["payload_hash"],
+                    payload_hash,
+                ):
+
+                    raise ApprovalError(
+                        "Implementation payload does not match the approved payload."
+                    )
 
                 self._validate_expiration(row)
 
-                # Generate the consumption timestamp after
-                # acquiring the database write lock.
-
                 consumed_at = self._now()
 
-                # Enforce expiration again in the atomic SQL
-                # state transition itself.
+                # The approval transition is enforced atomically.
+                # The SQL condition also checks expiration.
 
                 cursor = connection.execute(
                     """
@@ -635,12 +826,18 @@ class ApprovalGate:
                         AND status = 'APPROVED'
                         AND expires_at IS NOT NULL
                         AND julianday(expires_at) > julianday(?)
+                        AND (
+                            (payload_hash IS NULL AND ? IS NULL)
+                            OR payload_hash = ?
+                        )
                     """,
                     (
                         consumed_at,
                         approval_id,
                         plan_hash,
                         consumed_at,
+                        payload_hash,
+                        payload_hash,
                     ),
                 )
 
@@ -650,9 +847,6 @@ class ApprovalGate:
                         "Approval expired or is invalid, modified, "
                         "or already consumed."
                     )
-
-                # Status transition and audit insertion are part
-                # of the same transaction.
 
                 self._record_audit_event(
                     connection,
@@ -679,6 +873,10 @@ class ApprovalGate:
                 raise
 
         return dict(updated_row)
+
+    # --------------------------------------------------
+    # AUDIT HISTORY
+    # --------------------------------------------------
 
     def get_audit_history(
         self,
@@ -722,7 +920,10 @@ class ApprovalGate:
                 (approval_id,),
             ).fetchall()
 
-        return [dict(row) for row in rows]
+        return [
+            dict(row)
+            for row in rows
+        ]
 
 
 approval_gate = ApprovalGate()
