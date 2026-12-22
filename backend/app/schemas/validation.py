@@ -5,6 +5,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    field_validator,
     model_validator,
 )
 
@@ -30,14 +31,43 @@ Priority = Literal[
 ]
 
 
+# These decisions are immutable for Phase 1.
+# Other agents should import this constant instead of
+# maintaining separate copies.
+
+CONFIRMED_DECISIONS = (
+    "SUPER_ADMIN only",
+    "Redis deferred",
+    "Next.js frontend",
+    "FastAPI backend",
+    "PostgreSQL database",
+    "Planning-only workflow",
+    "Human approval required",
+)
+
+
 class ValidationIssue(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
     issue: str = Field(min_length=1)
+
     responsible_agent: ResponsibleAgent
+
     required_change: str = Field(min_length=1)
+
     priority: Priority
+
+    @field_validator("issue", "required_change")
+    @classmethod
+    def validate_non_empty_text(cls, value: str) -> str:
+
+        if not value.strip():
+            raise ValueError(
+                "Issue and required_change cannot be blank."
+            )
+
+        return value
 
 
 class ValidationResult(BaseModel):
@@ -82,6 +112,44 @@ class ValidationResult(BaseModel):
         default_factory=list
     )
 
+    @field_validator(
+        "confirmed_decisions_checked",
+        "scope_violations",
+        "open_questions",
+        "missing_requirements",
+        "unsupported_claims",
+        "deterministic_findings_checked",
+    )
+    @classmethod
+    def validate_text_lists(
+        cls,
+        values: list[str],
+    ) -> list[str]:
+
+        for value in values:
+
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(
+                    "List entries must contain non-empty text."
+                )
+
+        return values
+
+    @field_validator("readiness_recommendation")
+    @classmethod
+    def validate_recommendation(
+        cls,
+        value: str,
+    ) -> str:
+
+        if not value.strip():
+            raise ValueError(
+                "Readiness recommendation cannot be blank."
+            )
+
+        return value
+
+
     @model_validator(mode="after")
     def validate_verdict_consistency(self):
 
@@ -99,16 +167,31 @@ class ValidationResult(BaseModel):
             or bool(high_priority_warnings)
         )
 
-        if self.verdict == "PASSED":
+        human_blockers = [
+            issue
+            for issue in self.critical_issues
+            if issue.responsible_agent == "Human"
+        ]
 
+        # Every critical issue must have HIGH priority.
+        if any(
+            issue.priority != "HIGH"
+            for issue in self.critical_issues
+        ):
+            raise ValueError(
+                "All critical issues must have HIGH priority."
+            )
+
+        # PASSED
+        if self.verdict == "PASSED":
             if technical_issues or self.open_questions:
                 raise ValueError(
                     "PASSED cannot contain unresolved "
                     "technical issues or open questions."
                 )
 
+        # PASS_WITH_OPEN_QUESTIONS
         elif self.verdict == "PASS_WITH_OPEN_QUESTIONS":
-
             if technical_issues:
                 raise ValueError(
                     "PASS_WITH_OPEN_QUESTIONS cannot "
@@ -121,27 +204,68 @@ class ValidationResult(BaseModel):
                     "at least one open question."
                 )
 
+        # NEEDS_REVISION
         elif self.verdict == "NEEDS_REVISION":
-
             if not technical_issues:
                 raise ValueError(
                     "NEEDS_REVISION requires at least "
                     "one correctable technical issue."
                 )
 
+            if human_blockers:
+                raise ValueError(
+                    "NEEDS_REVISION cannot contain "
+                    "critical issues requiring human "
+                    "intervention. Use BLOCKED."
+                )
+
+        # BLOCKED
         elif self.verdict == "BLOCKED":
-
-            human_blockers = [
-                issue
-                for issue in self.critical_issues
-                if issue.responsible_agent == "Human"
-            ]
-
             if not human_blockers:
                 raise ValueError(
                     "BLOCKED requires at least one "
-                    "critical issue requiring human "
-                    "intervention."
+                    "critical issue assigned to Human."
                 )
+
+        # Normalize issue descriptions for duplicate checks.
+        critical_issue_texts = [
+            issue.issue.strip().casefold()
+            for issue in self.critical_issues
+        ]
+
+        warning_issue_texts = [
+            issue.issue.strip().casefold()
+            for issue in self.warnings
+        ]
+
+        # Detect duplicates within critical issues.
+        if len(critical_issue_texts) != len(
+            set(critical_issue_texts)
+        ):
+            raise ValueError(
+                "Duplicate issues are not allowed "
+                "within critical_issues."
+            )
+
+        # Detect duplicates within warnings.
+        if len(warning_issue_texts) != len(
+            set(warning_issue_texts)
+        ):
+            raise ValueError(
+                "Duplicate issues are not allowed "
+                "within warnings."
+            )
+
+        # Prevent the same issue appearing in both categories.
+        duplicated_issues = (
+            set(critical_issue_texts)
+            & set(warning_issue_texts)
+        )
+
+        if duplicated_issues:
+            raise ValueError(
+                "An issue cannot appear in both critical_issues "
+                "and warnings."
+            )
 
         return self

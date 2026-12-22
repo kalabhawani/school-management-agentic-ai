@@ -1,9 +1,8 @@
-
 import hashlib
 import sqlite3
 import uuid
 
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
 
@@ -12,6 +11,8 @@ class ApprovalError(Exception):
 
 
 class ApprovalGate:
+
+    APPROVAL_EXPIRY_MINUTES = 30
 
     def __init__(self):
 
@@ -40,6 +41,34 @@ class ApprovalGate:
             plan.encode("utf-8")
         ).hexdigest()
 
+    @staticmethod
+    def _validate_expiration(row):
+
+        expires_at = row["expires_at"]
+
+        if not expires_at:
+            raise ApprovalError(
+                "Approval expiration is missing."
+            )
+
+        try:
+            expiry_time = datetime.fromisoformat(expires_at)
+
+        except (ValueError, TypeError):
+            raise ApprovalError(
+                "Approval expiration timestamp is invalid."
+            )
+
+        if expiry_time.tzinfo is None:
+            raise ApprovalError(
+                "Approval expiration must include a timezone."
+            )
+
+        if datetime.now(timezone.utc) >= expiry_time:
+            raise ApprovalError(
+                "Approval has expired. Human approval is required again."
+            )
+
     def _connect(self):
 
         connection = sqlite3.connect(
@@ -65,9 +94,41 @@ class ApprovalGate:
                     approved_by TEXT,
                     created_at TEXT NOT NULL,
                     approved_at TEXT,
-                    consumed_at TEXT
+                    consumed_at TEXT,
+                    expires_at TEXT
                 )
             """)
+
+            # Migrate existing databases safely.
+
+            columns = {
+                row["name"]
+                for row in connection.execute(
+                    "PRAGMA table_info(implementation_approvals)"
+                ).fetchall()
+            }
+
+            if "expires_at" not in columns:
+
+                connection.execute(
+                    """
+                    ALTER TABLE implementation_approvals
+                    ADD COLUMN expires_at TEXT
+                    """
+                )
+
+            # Existing approved records without an expiry
+            # must not remain valid indefinitely.
+
+            connection.execute(
+                """
+                UPDATE implementation_approvals
+                SET expires_at = approved_at
+                WHERE
+                    status = 'APPROVED'
+                    AND expires_at IS NULL
+                """
+            )
 
     def create_approval(
         self,
@@ -118,13 +179,21 @@ class ApprovalGate:
         approved_by: str,
     ) -> dict:
 
-        if not approved_by or not approved_by.strip():
+        if (
+            not isinstance(approved_by, str)
+            or not approved_by.strip()
+        ):
             raise ApprovalError(
                 "A human approver identity is required."
             )
 
         approved_at = datetime.now(
             timezone.utc
+        )
+
+        expires_at = (
+            approved_at
+            + timedelta(minutes=self.APPROVAL_EXPIRY_MINUTES)
         ).isoformat()
 
         with self._connect() as connection:
@@ -139,14 +208,16 @@ class ApprovalGate:
                     SET
                         status = 'APPROVED',
                         approved_by = ?,
-                        approved_at = ?
+                        approved_at = ?,
+                        expires_at = ?
                     WHERE
                         approval_id = ?
                         AND status = 'PENDING'
                     """,
                     (
                         approved_by.strip(),
-                        approved_at,
+                        approved_at.isoformat(),
+                        expires_at,
                         approval_id,
                     ),
                 )
@@ -194,7 +265,9 @@ class ApprovalGate:
             ).fetchone()
 
         if row is None:
-            raise ApprovalError("Approval record does not exist.")
+            raise ApprovalError(
+                "Approval record does not exist."
+            )
 
         if row["status"] != "APPROVED":
             raise ApprovalError(
@@ -205,6 +278,8 @@ class ApprovalGate:
             raise ApprovalError(
                 "Approved plan has been modified."
             )
+
+        self._validate_expiration(row)
 
         return dict(row)
 
@@ -225,6 +300,35 @@ class ApprovalGate:
             connection.execute("BEGIN IMMEDIATE")
 
             try:
+
+                # Read and validate inside the transaction.
+                # This prevents concurrent consumption.
+
+                row = connection.execute(
+                    """
+                    SELECT *
+                    FROM implementation_approvals
+                    WHERE approval_id = ?
+                    """,
+                    (approval_id,),
+                ).fetchone()
+
+                if row is None:
+                    raise ApprovalError(
+                        "Approval record does not exist."
+                    )
+
+                if row["status"] != "APPROVED":
+                    raise ApprovalError(
+                        "Approval is invalid or already consumed."
+                    )
+
+                if row["plan_hash"] != plan_hash:
+                    raise ApprovalError(
+                        "Approved plan has been modified."
+                    )
+
+                self._validate_expiration(row)
 
                 cursor = connection.execute(
                     """
@@ -250,7 +354,7 @@ class ApprovalGate:
                         "Approval is invalid, modified, or already consumed."
                     )
 
-                row = connection.execute(
+                updated_row = connection.execute(
                     """
                     SELECT *
                     FROM implementation_approvals
@@ -265,7 +369,7 @@ class ApprovalGate:
                 connection.rollback()
                 raise
 
-        return dict(row)
+        return dict(updated_row)
 
 
 approval_gate = ApprovalGate()

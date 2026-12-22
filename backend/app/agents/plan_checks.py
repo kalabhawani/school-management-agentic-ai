@@ -25,11 +25,18 @@ NEGATION_PATTERN = re.compile(
 
 
 def _sentences(text: str) -> list[str]:
-    """Split text into reasonably independent statements."""
+    """Split text into reasonably independent statements and clauses."""
+
+    parts = re.split(
+        r"[\n;]+|(?<=[.!?])\s+|"
+        r"\s+\b(?:but|however|whereas|nevertheless)\b\s+",
+        text,
+        flags=re.IGNORECASE,
+    )
 
     return [
         part.strip()
-        for part in re.split(r"[\n;]+", text)
+        for part in parts
         if part.strip()
     ]
 
@@ -39,17 +46,25 @@ def _is_negated(statement: str) -> bool:
 
 
 def _is_explicitly_excluded(statement: str) -> bool:
-    return _is_negated(statement) or bool(
-        re.search(
-            r"\b("
-            r"defer(?:red)?|"
-            r"exclude(?:d)?|"
-            r"out of scope|"
-            r"future phase|"
-            r"later phase"
-            r")\b",
-            statement,
-            re.IGNORECASE,
+    exclusion_patterns = [
+        r"\bdefer(?:red)?\b",
+        r"\bexclude(?:d)?\b",
+        r"\bout of scope\b",
+        r"\bfuture phase\b",
+        r"\blater phase\b",
+        r"\bnot part of phase\s*1\b",
+        r"\bphase\s*1\s+exclusion\b",
+    ]
+
+    return (
+        _is_negated(statement)
+        or any(
+            re.search(
+                pattern,
+                statement,
+                re.IGNORECASE,
+            )
+            for pattern in exclusion_patterns
         )
     )
 
@@ -58,6 +73,8 @@ def _add_finding(
     findings: list[str],
     message: str,
 ) -> None:
+    """Add a finding only once."""
+
     if message not in findings:
         findings.append(message)
 
@@ -96,6 +113,14 @@ def _check_planning_only(
     plans: dict[str, str],
 ) -> None:
 
+    code_patterns = [
+        r"^\s*(?:def|class|async\s+def)\s+\w+",
+        r"^\s*(?:import|from)\s+[\w.]+",
+        r"^\s*(?:const|let|var)\s+\w+\s*=",
+        r"^\s*(?:function)\s+\w+\s*\(",
+        r"^\s*return\s+[A-Za-z_]\w*\s*\(",
+    ]
+
     for agent_name, plan in plans.items():
 
         if "```" in plan:
@@ -105,14 +130,6 @@ def _check_planning_only(
                 "Planning agents must return plans only.",
             )
             continue
-
-        code_patterns = [
-            r"^\s*(?:def|class|async\s+def)\s+\w+",
-            r"^\s*(?:import|from)\s+[\w.]+",
-            r"^\s*(?:const|let|var)\s+\w+\s*=",
-            r"^\s*(?:function)\s+\w+\s*\(",
-            r"^\s*return\s+[A-Za-z_]\w*\s*\(",
-        ]
 
         for pattern in code_patterns:
 
@@ -135,41 +152,49 @@ def _check_unsafe_token_storage(
     frontend_plan: str,
 ) -> None:
 
+    storage_pattern = (
+        r"\b(localstorage|sessionstorage)\b"
+    )
+
+    token_pattern = (
+        r"\b("
+        r"token|tokens|"
+        r"access token|"
+        r"refresh token|"
+        r"authentication data|"
+        r"auth credentials"
+        r")\b"
+    )
+
+    action_pattern = (
+        r"\b("
+        r"store|save|persist|"
+        r"write|keep|"
+        r"use|retrieve"
+        r")\b"
+    )
+
     for statement in _sentences(frontend_plan):
 
-        storage_mentioned = re.search(
-            r"\b(localstorage|sessionstorage)\b",
+        if not re.search(
+            storage_pattern,
             statement,
             re.IGNORECASE,
-        )
-
-        if not storage_mentioned:
+        ):
             continue
 
-        token_mentioned = re.search(
-            r"\b("
-            r"token|tokens|"
-            r"access token|"
-            r"refresh token|"
-            r"authentication data|"
-            r"auth credentials"
-            r")\b",
+        if not re.search(
+            token_pattern,
             statement,
             re.IGNORECASE,
-        )
-
-        if not token_mentioned:
+        ):
             continue
 
         if _is_negated(statement):
             continue
 
         if re.search(
-            r"\b("
-            r"store|save|persist|"
-            r"write|keep|"
-            r"use|retrieve"
-            r")\b",
+            action_pattern,
             statement,
             re.IGNORECASE,
         ):
@@ -185,6 +210,13 @@ def _check_httponly_usage(
     findings: list[str],
     frontend_plan: str,
 ) -> None:
+
+    action_pattern = (
+        r"\b("
+        r"read|access|get|retrieve|"
+        r"extract|fetch"
+        r")\b"
+    )
 
     for statement in _sentences(frontend_plan):
 
@@ -206,10 +238,7 @@ def _check_httponly_usage(
             continue
 
         if re.search(
-            r"\b("
-            r"read|access|get|retrieve|"
-            r"extract|fetch"
-            r")\b",
+            action_pattern,
             statement,
             re.IGNORECASE,
         ):
@@ -255,6 +284,49 @@ def _check_redis_scope(
     plans: dict[str, str],
 ) -> None:
 
+    redis_action_patterns = [
+        # Action before Redis.
+        r"\b("
+        r"use|add|install|introduce|"
+        r"require|implement|"
+        r"depend on|integrate|"
+        r"configure|deploy|"
+        r"adopt|enable|"
+        r"set up|"
+        r"should use|"
+        r"must use|"
+        r"need to use|"
+        r"needs to use"
+        r")\b.*\bredis\b",
+
+        # Redis before action.
+        r"\bredis\b.*\b("
+        r"will be used|"
+        r"should be used|"
+        r"must be used|"
+        r"needs to be used|"
+        r"need to be used|"
+        r"needs to be installed|"
+        r"should be installed|"
+        r"must be installed|"
+        r"is required|"
+        r"will be integrated|"
+        r"should be integrated|"
+        r"will be configured|"
+        r"should be configured|"
+        r"will be deployed"
+        r")\b",
+
+        # Redis explicitly proposed for a purpose.
+        r"\bredis\b.*\b("
+        r"for caching|"
+        r"for session management|"
+        r"for authentication|"
+        r"as a cache|"
+        r"as session storage"
+        r")\b",
+    ]
+
     for agent_name, plan in plans.items():
 
         for statement in _sentences(plan):
@@ -269,21 +341,13 @@ def _check_redis_scope(
             if _is_explicitly_excluded(statement):
                 continue
 
-            if re.search(
-                r"\b("
-                r"use|add|install|introduce|"
-                r"require|implement|"
-                r"depend on|integrate|"
-                r"configure|deploy"
-                r")\b.*\bredis\b|"
-                r"\bredis\b.*\b("
-                r"will be used|"
-                r"is required|"
-                r"must be installed|"
-                r"will be integrated"
-                r")\b",
-                statement,
-                re.IGNORECASE,
+            if any(
+                re.search(
+                    pattern,
+                    statement,
+                    re.IGNORECASE,
+                )
+                for pattern in redis_action_patterns
             ):
                 _add_finding(
                     findings,
@@ -334,6 +398,49 @@ def _check_backend_technology(
     backend_plan: str,
 ) -> None:
 
+    backend_patterns = [
+        # Next.js assigned backend responsibility.
+        r"\bnext\.?js\b.*\b("
+        r"backend implementation|"
+        r"backend server|"
+        r"API server|"
+        r"server implementation|"
+        r"backend endpoints"
+        r")\b",
+
+        # Backend responsibility assigned to Next.js.
+        r"\b("
+        r"backend implementation|"
+        r"backend server|"
+        r"API server|"
+        r"server implementation"
+        r")\b.*\bnext\.?js\b",
+
+        # Next.js API routes and route handlers.
+        r"\bnext\.?js\b.*\b("
+        r"API routes?|"
+        r"route handlers?|"
+        r"API endpoints?"
+        r")\b",
+
+        # Explicit technology assignment.
+        r"\b("
+        r"use|implement|build|"
+        r"replace|run|"
+        r"configure|deploy"
+        r")\b.*\bnext\.?js\b.*\b("
+        r"backend|server|API"
+        r")\b",
+
+        # Next.js described as the backend.
+        r"\bnext\.?js\b.*\b("
+        r"will|should|must|"
+        r"can|is|acts as"
+        r")\b.*\b("
+        r"backend|server|API server"
+        r")\b",
+    ]
+
     for statement in _sentences(backend_plan):
 
         if not re.search(
@@ -346,17 +453,13 @@ def _check_backend_technology(
         if _is_explicitly_excluded(statement):
             continue
 
-        if re.search(
-            r"\b("
-            r"backend|server|API implementation|"
-            r"API server"
-            r")\b.*\bnext\.?js\b|"
-            r"\bnext\.?js\b.*\b("
-            r"backend|API server|"
-            r"server implementation"
-            r")\b",
-            statement,
-            re.IGNORECASE,
+        if any(
+            re.search(
+                pattern,
+                statement,
+                re.IGNORECASE,
+            )
+            for pattern in backend_patterns
         ):
             _add_finding(
                 findings,
@@ -371,11 +474,16 @@ def validate_plans(
     frontend_plan: str,
     backend_plan: str,
 ) -> list[str]:
+    """
+    Validate frontend and backend plans against project constraints.
+
+    Returns a list of findings. An empty list means no configured
+    validation rule was triggered; it does not guarantee security.
+    """
 
     findings: list[str] = []
 
     plans = {
-        "Product": product_requirements,
         "Frontend": frontend_plan,
         "Backend": backend_plan,
     }

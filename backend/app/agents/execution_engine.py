@@ -1,4 +1,3 @@
-
 import os
 import shutil
 import threading
@@ -64,8 +63,8 @@ class ExecutionEngine:
 
     def validate_path(self, relative_path: str) -> Path:
 
-        if not relative_path:
-            raise ValueError("Empty file path is forbidden")
+        if not isinstance(relative_path, str) or not relative_path.strip():
+            raise ValueError("Empty or invalid file path is forbidden")
 
         if "\\" in relative_path or "\x00" in relative_path:
             raise ValueError("Invalid path characters")
@@ -98,10 +97,12 @@ class ExecutionEngine:
 
         normalized = path.as_posix().casefold()
 
-        if normalized in {
+        protected = {
             item.casefold()
             for item in self.protected_files
-        }:
+        }
+
+        if normalized in protected:
             raise ValueError("Protected authentication file")
 
         root = self.project_root.resolve()
@@ -134,14 +135,138 @@ class ExecutionEngine:
         return target
 
     # --------------------------------------------------
+    # FILE VALIDATION
+    # --------------------------------------------------
+
+    def validate_generated_files(self, response):
+
+        if not response.files:
+
+            raise ValueError(
+                "Implementation batch cannot be empty."
+            )
+
+        validated_files = []
+
+        seen_paths = set()
+
+        total_size = 0
+
+        for generated_file in response.files:
+
+            try:
+
+                if not isinstance(generated_file.path, str):
+
+                    raise ValueError("Invalid file path")
+
+                normalized = PurePosixPath(
+                    generated_file.path
+                ).as_posix().casefold()
+
+                if normalized in seen_paths:
+
+                    raise ValueError(
+                        "Duplicate file path"
+                    )
+
+                seen_paths.add(normalized)
+
+                target = self.validate_path(
+                    generated_file.path
+                )
+
+                if not isinstance(generated_file.content, str):
+
+                    raise ValueError(
+                        "File content must be a string"
+                    )
+
+                file_size = len(
+                    generated_file.content.encode("utf-8")
+                )
+
+                if file_size > self.max_file_size:
+
+                    raise ValueError(
+                        "File exceeds 1 MB limit"
+                    )
+
+                total_size += file_size
+
+                if total_size > self.max_batch_size:
+
+                    raise ValueError(
+                        "Generated batch exceeds 5 MB limit"
+                    )
+
+                if target.is_symlink():
+
+                    raise ValueError(
+                        "Symlink targets are forbidden"
+                    )
+
+                if target.exists() and not target.is_file():
+
+                    raise ValueError(
+                        "Target is not a regular file"
+                    )
+
+                if generated_file.action == "create":
+
+                    if target.exists():
+
+                        raise ValueError(
+                            "Create rejected: file already exists"
+                        )
+
+                elif generated_file.action == "replace":
+
+                    if not target.exists():
+
+                        raise ValueError(
+                            "Replace rejected: file does not exist"
+                        )
+
+                else:
+
+                    raise ValueError(
+                        "Unsupported file action"
+                    )
+
+                validated_files.append(
+                    (generated_file, target)
+                )
+
+            except Exception as error:
+
+                raise ValueError(
+                    f"{generated_file.path}: {error}"
+                ) from error
+
+        return validated_files
+
+    # --------------------------------------------------
     # BACKUP
     # --------------------------------------------------
 
     def create_backup(self, target: Path) -> Path:
 
+        # Revalidate before backup.
+
         relative_path = target.relative_to(
             self.project_root
         )
+
+        validated_target = self.validate_path(
+            relative_path.as_posix()
+        )
+
+        if validated_target.is_symlink() or not validated_target.is_file():
+
+            raise ValueError(
+                "Backup target is no longer a regular file"
+            )
 
         timestamp = datetime.now(
             timezone.utc
@@ -166,11 +291,36 @@ class ExecutionEngine:
         )
 
         shutil.copy2(
-            target,
+            validated_target,
             backup_file,
         )
 
         return backup_file
+
+    # --------------------------------------------------
+    # BACKUP CLEANUP
+    # --------------------------------------------------
+
+    def cleanup_backups(self, backups):
+
+        directories = {
+            backup.parent
+            for backup in backups.values()
+            if backup is not None
+        }
+
+        for directory in directories:
+
+            try:
+
+                if directory.exists():
+
+                    shutil.rmtree(directory)
+
+            except OSError:
+                # Preserve the original execution error.
+                # Unused backup cleanup can be retried later.
+                pass
 
     # --------------------------------------------------
     # FILE WRITING
@@ -185,16 +335,28 @@ class ExecutionEngine:
 
         # Recheck path immediately before writing.
 
-        self.validate_path(
-            target.relative_to(
-                self.project_root
-            ).as_posix()
+        relative_path = target.relative_to(
+            self.project_root
+        ).as_posix()
+
+        validated_target = self.validate_path(
+            relative_path
         )
+
+        if validated_target != target:
+
+            raise ValueError(
+                "Validated target does not match requested target"
+            )
 
         target.parent.mkdir(
             parents=True,
             exist_ok=True,
         )
+
+        # Revalidate after parent directory creation.
+
+        self.validate_path(relative_path)
 
         temp_file = target.with_name(
             f".{target.name}.{uuid.uuid4().hex}.tmp"
@@ -214,6 +376,10 @@ class ExecutionEngine:
 
                 os.fsync(file.fileno())
 
+            # Revalidate immediately before final operation.
+
+            self.validate_path(relative_path)
+
             if action == "create":
 
                 # Atomic exclusive creation.
@@ -228,6 +394,7 @@ class ExecutionEngine:
             elif action == "replace":
 
                 if not target.is_file() or target.is_symlink():
+
                     raise ValueError(
                         "Replacement target is no longer a regular file"
                     )
@@ -239,11 +406,14 @@ class ExecutionEngine:
 
             else:
 
-                raise ValueError("Unsupported file action")
+                raise ValueError(
+                    "Unsupported file action"
+                )
 
         finally:
 
             if temp_file.exists():
+
                 temp_file.unlink()
 
     # --------------------------------------------------
@@ -264,9 +434,23 @@ class ExecutionEngine:
 
             try:
 
+                # Revalidate the destination.
+
+                relative_path = target.relative_to(
+                    self.project_root
+                ).as_posix()
+
+                self.validate_path(relative_path)
+
                 backup = backups.get(target)
 
                 if backup is not None:
+
+                    if not backup.is_file() or backup.is_symlink():
+
+                        raise ValueError(
+                            "Backup is missing or invalid"
+                        )
 
                     restore_temp = target.with_name(
                         f".{target.name}.{uuid.uuid4().hex}.restore"
@@ -287,11 +471,18 @@ class ExecutionEngine:
                     finally:
 
                         if restore_temp.exists():
+
                             restore_temp.unlink()
 
                 elif generated_file.action == "create":
 
                     if target.exists() or target.is_symlink():
+
+                        if target.is_symlink():
+
+                            raise ValueError(
+                                "Refusing to delete symlink during rollback"
+                            )
 
                         target.unlink()
 
@@ -329,6 +520,10 @@ class ExecutionEngine:
                 "Another execution is currently running."
             )
 
+            result.errors.append(
+                "Execution lock is unavailable."
+            )
+
             return result.model_dump()
 
         try:
@@ -343,6 +538,10 @@ class ExecutionEngine:
         finally:
 
             self.execution_lock.release()
+
+    # --------------------------------------------------
+    # LOCKED EXECUTION
+    # --------------------------------------------------
 
     def _execute_locked(
         self,
@@ -364,7 +563,9 @@ class ExecutionEngine:
 
             result.status = "rejected"
 
-            result.summary = "Invalid generated response."
+            result.summary = (
+                "Invalid generated response."
+            )
 
             result.errors = [
                 f"{item['loc']}: {item['msg']}"
@@ -375,7 +576,23 @@ class ExecutionEngine:
 
         result.summary = response.summary
 
-        # STEP 2: Validate approval before any filesystem changes.
+        # STEP 2: Reject empty implementation batches.
+
+        if not response.files:
+
+            result.status = "rejected"
+
+            result.summary = (
+                "Execution rejected. No generated files were provided."
+            )
+
+            result.errors.append(
+                "Implementation batch cannot be empty."
+            )
+
+            return result.model_dump()
+
+        # STEP 3: Verify human approval.
 
         try:
 
@@ -388,105 +605,35 @@ class ExecutionEngine:
 
             result.status = "rejected"
 
-            result.summary = "Human approval verification failed."
+            result.summary = (
+                "Human approval verification failed."
+            )
 
             result.errors.append(str(error))
 
             return result.model_dump()
 
-        # STEP 3: Validate all files.
+        # STEP 4: Validate all generated files.
 
-        validated_files = []
+        try:
 
-        seen_paths = set()
+            validated_files = self.validate_generated_files(
+                response
+            )
 
-        total_size = 0
-
-        for generated_file in response.files:
-
-            try:
-
-                normalized = (
-                    PurePosixPath(
-                        generated_file.path
-                    ).as_posix().casefold()
-                )
-
-                if normalized in seen_paths:
-
-                    raise ValueError(
-                        "Duplicate file path"
-                    )
-
-                seen_paths.add(normalized)
-
-                target = self.validate_path(
-                    generated_file.path
-                )
-
-                file_size = len(
-                    generated_file.content.encode("utf-8")
-                )
-
-                if file_size > self.max_file_size:
-
-                    raise ValueError(
-                        "File exceeds 1 MB limit"
-                    )
-
-                total_size += file_size
-
-                if total_size > self.max_batch_size:
-
-                    raise ValueError(
-                        "Generated batch exceeds 5 MB limit"
-                    )
-
-                if target.exists() and not target.is_file():
-
-                    raise ValueError(
-                        "Target is not a regular file"
-                    )
-
-                if generated_file.action == "create":
-
-                    if target.exists():
-
-                        raise ValueError(
-                            "Create rejected: file already exists"
-                        )
-
-                elif generated_file.action == "replace":
-
-                    if not target.exists():
-
-                        raise ValueError(
-                            "Replace rejected: file does not exist"
-                        )
-
-                validated_files.append(
-                    (generated_file, target)
-                )
-
-            except Exception as error:
-
-                result.errors.append(
-                    f"{generated_file.path}: {error}"
-                )
-
-        # Reject the complete batch if any file is invalid.
-
-        if result.errors:
+        except ValueError as error:
 
             result.status = "rejected"
 
             result.summary = (
-                "Execution rejected. No files were written."
+                "Execution rejected. File validation failed."
             )
+
+            result.errors.append(str(error))
 
             return result.model_dump()
 
-        # STEP 4: Create backups.
+        # STEP 5: Create backups.
 
         backups = {}
 
@@ -514,6 +661,8 @@ class ExecutionEngine:
 
         except Exception as error:
 
+            self.cleanup_backups(backups)
+
             result.status = "rejected"
 
             result.errors.append(
@@ -526,7 +675,7 @@ class ExecutionEngine:
 
             return result.model_dump()
 
-        # STEP 5: Consume approval.
+        # STEP 6: Consume approval.
         # This approval cannot be reused.
 
         try:
@@ -538,6 +687,8 @@ class ExecutionEngine:
 
         except ApprovalError as error:
 
+            self.cleanup_backups(backups)
+
             result.status = "rejected"
 
             result.errors.append(str(error))
@@ -548,13 +699,16 @@ class ExecutionEngine:
 
             return result.model_dump()
 
-        # STEP 6: Execute approved files.
+        # STEP 7: Execute approved files.
 
         completed_files = []
 
         try:
 
             for generated_file, target in validated_files:
+
+                # Register before writing so that a partially
+                # completed operation can also be rolled back.
 
                 completed_files.append(
                     (generated_file, target)
@@ -590,7 +744,7 @@ class ExecutionEngine:
                 f"Execution failed: {error}"
             )
 
-            # STEP 7: Roll back completed operations.
+            # STEP 8: Roll back completed operations.
 
             rollback_errors = self.rollback(
                 completed_files,
@@ -624,5 +778,9 @@ class ExecutionEngine:
 
         return result.model_dump()
 
+
+# --------------------------------------------------
+# SINGLETON INSTANCE
+# --------------------------------------------------
 
 execution_engine = ExecutionEngine()
