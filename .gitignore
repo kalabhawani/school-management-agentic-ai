@@ -47,3 +47,6 @@ __pycache__/
 # Frontend
 node_modules/
 .next/
+
+cookies.txt
+old-cookies.txt
