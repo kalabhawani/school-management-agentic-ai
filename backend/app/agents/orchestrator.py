@@ -1,4 +1,3 @@
-
 import re
 from typing import TypedDict
 
@@ -42,6 +41,31 @@ class OrchestratorState(TypedDict, total=False):
 
 
 class OrchestratorAgent:
+
+    # ---------------------------------------------------------
+    # REVISION COUNT VALIDATION
+    # ---------------------------------------------------------
+
+    @staticmethod
+    def _get_revision_count(
+        state: OrchestratorState,
+    ) -> int:
+
+        revision_count = state.get(
+            "revision_count",
+            0,
+        )
+
+        if (
+            not isinstance(revision_count, int)
+            or isinstance(revision_count, bool)
+            or revision_count < 0
+        ):
+            raise RuntimeError(
+                "Invalid plan revision count."
+            )
+
+        return revision_count
 
     # ---------------------------------------------------------
     # PRODUCT AGENT
@@ -205,6 +229,10 @@ class OrchestratorAgent:
         state: OrchestratorState,
     ):
 
+        revision_count = self._get_revision_count(
+            state
+        )
+
         deterministic_findings = validate_plans(
             task=state["task"],
             product_requirements=state["product_requirements"],
@@ -229,7 +257,7 @@ class OrchestratorAgent:
             frontend_plan=state["frontend_plan"],
             backend_plan=state["backend_plan"],
             deterministic_findings=deterministic_findings,
-            revision_round=state.get("revision_count", 0),
+            revision_round=revision_count,
         )
 
         # Merge deterministic and AI validation results.
@@ -283,7 +311,8 @@ class OrchestratorAgent:
         for issue in all_issues:
 
             if (
-                issue.responsible_agent.strip().lower()
+                not isinstance(issue.responsible_agent, str)
+                or issue.responsible_agent.strip().lower()
                 != "product"
             ):
                 continue
@@ -346,9 +375,16 @@ Required change: {issue.required_change}
         state: OrchestratorState,
     ):
 
-        revision_count = (
-            state.get("revision_count", 0) + 1
+        current_revision_count = self._get_revision_count(
+            state
         )
+
+        if current_revision_count >= MAX_REVISION_ROUNDS:
+            raise RuntimeError(
+                "Maximum plan revision rounds exceeded."
+            )
+
+        revision_count = current_revision_count + 1
 
         deterministic_findings = state.get(
             "deterministic_findings",
@@ -470,6 +506,10 @@ INSTRUCTIONS:
 
         validation_result = state["validation_result"]
 
+        revision_count = self._get_revision_count(
+            state
+        )
+
         # BLOCKED results cannot enter revision automatically.
 
         if validation_result.verdict == "BLOCKED":
@@ -479,8 +519,7 @@ INSTRUCTIONS:
 
         if (
             state.get("revision_required", False)
-            and state.get("revision_count", 0)
-            < MAX_REVISION_ROUNDS
+            and revision_count < MAX_REVISION_ROUNDS
         ):
             return "revise_plans"
 
@@ -529,6 +568,10 @@ INSTRUCTIONS:
 
         final_status = self._resolve_final_status(
             verdict
+        )
+
+        revision_count = self._get_revision_count(
+            state
         )
 
         plan = f"""
@@ -586,7 +629,7 @@ STRUCTURED VALIDATION:
 
 REVISION ROUNDS:
 
-{state.get("revision_count", 0)}
+{revision_count}
 
 
 EXECUTION POLICY:
