@@ -18,6 +18,10 @@ from app.agents.approval_gate import (
 )
 
 
+# --------------------------------------------------
+# EXECUTION RESULT
+# --------------------------------------------------
+
 class ExecutionResult(BaseModel):
 
     status: str
@@ -32,6 +36,10 @@ class ExecutionResult(BaseModel):
 
     errors: list[str] = Field(default_factory=list)
 
+
+# --------------------------------------------------
+# EXECUTION ENGINE
+# --------------------------------------------------
 
 class ExecutionEngine:
 
@@ -61,10 +69,12 @@ class ExecutionEngine:
         self.execution_lock = threading.Lock()
 
         # Track files successfully written by this execution.
-        # This supports rollback if a wrapper or caller raises
-        # an exception immediately after write_file completes.
 
         self._written_identities = {}
+
+        # Track SHA-256 hashes of verified backups.
+
+        self._backup_hashes = {}
 
     # --------------------------------------------------
     # PATH VALIDATION
@@ -72,7 +82,11 @@ class ExecutionEngine:
 
     def validate_path(self, relative_path: str) -> Path:
 
-        if not isinstance(relative_path, str) or not relative_path.strip():
+        if (
+            not isinstance(relative_path, str)
+            or not relative_path
+            or relative_path != relative_path.strip()
+        ):
             raise ValueError("Empty or invalid file path is forbidden")
 
         if "\\" in relative_path or "\x00" in relative_path:
@@ -83,11 +97,22 @@ class ExecutionEngine:
         if path.is_absolute() or not path.parts:
             raise ValueError("Absolute or empty paths are forbidden")
 
-        if ".." in path.parts:
+        if ".." in relative_path.split("/"):
             raise ValueError("Path traversal is forbidden")
 
-        if path.parts[0].casefold() != "frontend":
-            raise ValueError("Execution Engine supports frontend files only")
+        # Require canonical paths.
+
+        if path.as_posix() != relative_path:
+            raise ValueError("Non-canonical file path")
+
+        # Frontend directory only.
+
+        if len(path.parts) < 2 or path.parts[0] != "frontend":
+            raise ValueError(
+                "Execution Engine supports frontend files only"
+            )
+
+        # Protected directories and file types.
 
         for part in path.parts:
 
@@ -97,10 +122,14 @@ class ExecutionEngine:
                 raise ValueError("Protected directory")
 
             if name == ".env" or name.startswith(".env."):
-                raise ValueError("Sensitive environment file forbidden")
+                raise ValueError(
+                    "Sensitive environment file forbidden"
+                )
 
             if name.endswith((".pem", ".key", ".p12")):
-                raise ValueError("Sensitive file type is forbidden")
+                raise ValueError(
+                    "Sensitive file type is forbidden"
+                )
 
         normalized = path.as_posix().casefold()
 
@@ -119,11 +148,16 @@ class ExecutionEngine:
         resolved = target.resolve(strict=False)
 
         try:
+
             resolved.relative_to(root)
+
         except ValueError as error:
+
             raise ValueError(
                 "File path escapes project root"
             ) from error
+
+        # Reject symlinks in every existing path component.
 
         current = root
 
@@ -146,7 +180,9 @@ class ExecutionEngine:
         info = path.lstat()
 
         if not stat.S_ISREG(info.st_mode):
-            raise ValueError("Target is not a regular file")
+            raise ValueError(
+                "Target is not a regular file"
+            )
 
         return (
             info.st_dev,
@@ -160,15 +196,39 @@ class ExecutionEngine:
     @staticmethod
     def file_hash(path: Path) -> str:
 
+        info = path.lstat()
+
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError(
+                "Cannot hash a non-regular file"
+            )
+
         digest = hashlib.sha256()
 
-        with open(path, "rb") as file:
+        flags = os.O_RDONLY
 
-            for chunk in iter(
-                lambda: file.read(64 * 1024),
-                b"",
-            ):
-                digest.update(chunk)
+        if hasattr(os, "O_NOFOLLOW"):
+            flags |= os.O_NOFOLLOW
+
+        descriptor = os.open(path, flags)
+
+        try:
+
+            with os.fdopen(descriptor, "rb") as file:
+
+                descriptor = -1
+
+                for chunk in iter(
+                    lambda: file.read(64 * 1024),
+                    b"",
+                ):
+
+                    digest.update(chunk)
+
+        finally:
+
+            if descriptor >= 0:
+                os.close(descriptor)
 
         return digest.hexdigest()
 
@@ -196,9 +256,7 @@ class ExecutionEngine:
                 if not isinstance(generated_file.path, str):
                     raise ValueError("Invalid file path")
 
-                normalized = PurePosixPath(
-                    generated_file.path
-                ).as_posix().casefold()
+                normalized = generated_file.path.casefold()
 
                 if normalized in seen_paths:
                     raise ValueError("Duplicate file path")
@@ -210,14 +268,18 @@ class ExecutionEngine:
                 )
 
                 if not isinstance(generated_file.content, str):
-                    raise ValueError("File content must be a string")
+                    raise ValueError(
+                        "File content must be a string"
+                    )
 
                 file_size = len(
                     generated_file.content.encode("utf-8")
                 )
 
                 if file_size > self.max_file_size:
-                    raise ValueError("File exceeds 1 MB limit")
+                    raise ValueError(
+                        "File exceeds 1 MB limit"
+                    )
 
                 total_size += file_size
 
@@ -240,8 +302,13 @@ class ExecutionEngine:
                             "Replace rejected: target is not a regular file"
                         )
 
+                    self.file_identity(target)
+
                 else:
-                    raise ValueError("Unsupported file action")
+
+                    raise ValueError(
+                        "Unsupported file action"
+                    )
 
                 validated_files.append(
                     (generated_file, target)
@@ -265,7 +332,17 @@ class ExecutionEngine:
 
         current = root
 
-        for part in self.backup_root.relative_to(root).parts:
+        try:
+
+            relative_backup = self.backup_root.relative_to(root)
+
+        except ValueError as error:
+
+            raise ValueError(
+                "Backup directory must remain inside project root"
+            ) from error
+
+        for part in relative_backup.parts:
 
             current = current / part
 
@@ -282,8 +359,11 @@ class ExecutionEngine:
         resolved = self.backup_root.resolve(strict=False)
 
         try:
+
             resolved.relative_to(root)
+
         except ValueError as error:
+
             raise ValueError(
                 "Backup directory escapes project root"
             ) from error
@@ -307,6 +387,14 @@ class ExecutionEngine:
                 "Backup target is no longer a regular file"
             )
 
+        original_identity = self.file_identity(
+            validated_target
+        )
+
+        original_hash = self.file_hash(
+            validated_target
+        )
+
         self.validate_backup_root()
 
         timestamp = datetime.now(
@@ -329,13 +417,35 @@ class ExecutionEngine:
             exist_ok=True,
         )
 
+        # Recheck the source before copying.
+
+        self.validate_path(relative_path.as_posix())
+
+        if self.file_identity(validated_target) != original_identity:
+            raise ValueError(
+                "Backup target changed during backup preparation"
+            )
+
         shutil.copy2(
             validated_target,
             backup_file,
         )
 
-        if self.file_hash(validated_target) != self.file_hash(backup_file):
-            raise ValueError("Backup integrity verification failed")
+        # Verify backup integrity.
+
+        backup_hash = self.file_hash(backup_file)
+
+        if backup_hash != original_hash:
+            raise ValueError(
+                "Backup integrity verification failed"
+            )
+
+        if self.file_identity(validated_target) != original_identity:
+            raise ValueError(
+                "Backup source changed during backup"
+            )
+
+        self._backup_hashes[backup_file] = backup_hash
 
         return backup_file
 
@@ -348,8 +458,13 @@ class ExecutionEngine:
         self.validate_backup_root()
 
         try:
-            backup_root = self.backup_root.resolve(strict=True)
+
+            backup_root = self.backup_root.resolve(
+                strict=True
+            )
+
         except OSError:
+
             return
 
         directories = set()
@@ -368,12 +483,15 @@ class ExecutionEngine:
                 if not relative_path.parts:
                     continue
 
-                # Each execution has one timestamp directory.
-                directory = self.backup_root / relative_path.parts[0]
+                directory = (
+                    self.backup_root /
+                    relative_path.parts[0]
+                )
 
                 directories.add(directory)
 
             except ValueError:
+
                 continue
 
         for directory in directories:
@@ -394,8 +512,15 @@ class ExecutionEngine:
                     shutil.rmtree(directory)
 
             except (OSError, ValueError):
-                # Preserve the original execution error.
+
                 pass
+
+        # Remove hashes for cleaned backup files.
+
+        for backup in list(self._backup_hashes):
+
+            if not backup.exists():
+                self._backup_hashes.pop(backup, None)
 
     # --------------------------------------------------
     # FILE WRITING
@@ -412,19 +537,56 @@ class ExecutionEngine:
             self.project_root
         ).as_posix()
 
-        validated_target = self.validate_path(relative_path)
+        validated_target = self.validate_path(
+            relative_path
+        )
 
         if validated_target != target:
             raise ValueError(
                 "Validated target does not match requested target"
             )
 
+        if action not in {"create", "replace"}:
+            raise ValueError("Unsupported file action")
+
+        # Verify the requested operation before writing.
+
+        if action == "create":
+
+            if target.exists() or target.is_symlink():
+                raise ValueError(
+                    "Create rejected: file already exists"
+                )
+
+        else:
+
+            if target.is_symlink() or not target.is_file():
+                raise ValueError(
+                    "Replacement target is no longer a regular file"
+                )
+
         target.parent.mkdir(
             parents=True,
             exist_ok=True,
         )
 
+        # Revalidate after directory creation.
+
         self.validate_path(relative_path)
+
+        if action == "create":
+
+            if target.exists() or target.is_symlink():
+                raise ValueError(
+                    "Create rejected: target appeared during execution"
+                )
+
+        else:
+
+            if target.is_symlink() or not target.is_file():
+                raise ValueError(
+                    "Replacement target changed during execution"
+                )
 
         temp_file = target.with_name(
             f".{target.name}.{uuid.uuid4().hex}.tmp"
@@ -450,8 +612,12 @@ class ExecutionEngine:
             ) as file:
 
                 file.write(content)
+
                 file.flush()
+
                 os.fsync(file.fileno())
+
+            # Revalidate immediately before filesystem operation.
 
             self.validate_path(relative_path)
 
@@ -474,13 +640,6 @@ class ExecutionEngine:
                     temp_file,
                     target,
                 )
-
-            else:
-                raise ValueError("Unsupported file action")
-
-            # Record identity immediately after the filesystem
-            # operation succeeds. This is important for rollback
-            # when a wrapper raises after write_file returns.
 
             identity = self.file_identity(target)
 
@@ -511,9 +670,6 @@ class ExecutionEngine:
 
             try:
 
-                # Recover identity if write_file completed but
-                # its caller raised before recording the result.
-
                 if created_identity is None:
 
                     created_identity = self._written_identities.get(
@@ -540,7 +696,27 @@ class ExecutionEngine:
                             "Backup is missing or invalid"
                         )
 
-                    current_identity = self.file_identity(target)
+                    # Verify backup against the original recorded hash.
+
+                    expected_hash = self._backup_hashes.get(
+                        backup
+                    )
+
+                    if expected_hash is None:
+                        raise ValueError(
+                            "Backup integrity record is missing"
+                        )
+
+                    actual_hash = self.file_hash(backup)
+
+                    if actual_hash != expected_hash:
+                        raise ValueError(
+                            "Backup integrity verification failed during rollback"
+                        )
+
+                    current_identity = self.file_identity(
+                        target
+                    )
 
                     if current_identity != created_identity:
                         raise ValueError(
@@ -553,10 +729,41 @@ class ExecutionEngine:
 
                     try:
 
-                        shutil.copy2(
-                            backup,
-                            restore_temp,
+                        flags = (
+                            os.O_WRONLY |
+                            os.O_CREAT |
+                            os.O_EXCL
                         )
+
+                        if hasattr(os, "O_NOFOLLOW"):
+                            flags |= os.O_NOFOLLOW
+
+                        descriptor = os.open(
+                            restore_temp,
+                            flags,
+                            0o600,
+                        )
+
+                        with os.fdopen(
+                            descriptor,
+                            "wb",
+                        ) as output:
+
+                            with open(backup, "rb") as source:
+
+                                shutil.copyfileobj(
+                                    source,
+                                    output,
+                                )
+
+                            output.flush()
+
+                            os.fsync(output.fileno())
+
+                        if self.file_hash(restore_temp) != expected_hash:
+                            raise ValueError(
+                                "Restored temporary file failed integrity verification"
+                            )
 
                         self.validate_path(relative_path)
 
@@ -619,9 +826,11 @@ class ExecutionEngine:
         if not self.execution_lock.acquire(blocking=False):
 
             result.status = "rejected"
+
             result.summary = (
                 "Another execution is currently running."
             )
+
             result.errors.append(
                 "Execution lock is unavailable."
             )
@@ -638,6 +847,7 @@ class ExecutionEngine:
             )
 
         finally:
+
             self.execution_lock.release()
 
     # --------------------------------------------------
@@ -652,17 +862,109 @@ class ExecutionEngine:
         result: ExecutionResult,
     ) -> dict:
 
-        # STEP 1: Validate generated response.
+        # STEP 1:
+        # Validate input and approval metadata.
+
+        if not isinstance(generated_response, dict):
+
+            result.status = "rejected"
+
+            result.summary = "Invalid generated response."
+
+            result.errors.append(
+                "Generated response must be a dictionary."
+            )
+
+            return result.model_dump()
+
+        # Allow only CodingAgent response fields and its
+        # known approval metadata.
+
+        allowed_fields = {
+            "summary",
+            "files",
+            "test_plan",
+            "assumptions",
+            "approval_id",
+            "approval_verified",
+        }
+
+        unexpected_fields = (
+            set(generated_response) - allowed_fields
+        )
+
+        if unexpected_fields:
+
+            result.status = "rejected"
+
+            result.summary = "Invalid generated response."
+
+            result.errors.append(
+                "Unexpected response fields: "
+                + ", ".join(sorted(unexpected_fields))
+            )
+
+            return result.model_dump()
+
+        # Check metadata consistency when supplied.
+
+        response_approval_id = generated_response.get(
+            "approval_id"
+        )
+
+        if (
+            response_approval_id is not None
+            and response_approval_id != approval_id
+        ):
+
+            result.status = "rejected"
+
+            result.summary = "Approval identity mismatch."
+
+            result.errors.append(
+                "Generated response approval ID does not match execution approval."
+            )
+
+            return result.model_dump()
+
+        if generated_response.get("approval_verified") is False:
+
+            result.status = "rejected"
+
+            result.summary = "Approval verification failed."
+
+            result.errors.append(
+                "CodingAgent did not verify human approval."
+            )
+
+            return result.model_dump()
+
+        # Remove transport metadata before strict Pydantic validation.
+
+        response_payload = {
+            key: generated_response[key]
+            for key in (
+                "summary",
+                "files",
+                "test_plan",
+                "assumptions",
+            )
+            if key in generated_response
+        }
+
+        # STEP 2:
+        # Validate CodingAgent response.
 
         try:
 
             response = CodingAgentResponse.model_validate(
-                generated_response
+                response_payload
             )
 
         except ValidationError as error:
 
             result.status = "rejected"
+
             result.summary = "Invalid generated response."
 
             result.errors = [
@@ -674,7 +976,8 @@ class ExecutionEngine:
 
         result.summary = response.summary
 
-        # STEP 2: Validate files.
+        # STEP 3:
+        # Validate generated files.
 
         try:
 
@@ -685,14 +988,17 @@ class ExecutionEngine:
         except ValueError as error:
 
             result.status = "rejected"
+
             result.summary = (
                 "Execution rejected. File validation failed."
             )
+
             result.errors.append(str(error))
 
             return result.model_dump()
 
-        # STEP 3: Verify human approval.
+        # STEP 4:
+        # Verify human approval.
 
         try:
 
@@ -704,16 +1010,26 @@ class ExecutionEngine:
         except ApprovalError as error:
 
             result.status = "rejected"
+
             result.summary = (
                 "Human approval verification failed."
             )
+
             result.errors.append(str(error))
 
             return result.model_dump()
 
-        # STEP 4: Create backups.
+        # STEP 5:
+        # Reset execution tracking.
 
         backups = {}
+
+        self._written_identities = {}
+
+        self._backup_hashes = {}
+
+        # STEP 6:
+        # Create backups before consuming approval.
 
         try:
 
@@ -734,6 +1050,7 @@ class ExecutionEngine:
                     )
 
                 else:
+
                     backups[target] = None
 
         except Exception as error:
@@ -741,16 +1058,22 @@ class ExecutionEngine:
             self.cleanup_backups(backups)
 
             result.status = "rejected"
+
             result.errors.append(
                 f"Backup creation failed: {error}"
             )
+
             result.summary = (
                 "Execution rejected because backups could not be created."
             )
 
             return result.model_dump()
 
-        # STEP 5: Consume approval.
+        # STEP 7:
+        # Consume approval before filesystem execution.
+        #
+        # This prevents reuse of the same approval.
+        # Failed execution requires a new human approval.
 
         try:
 
@@ -764,28 +1087,26 @@ class ExecutionEngine:
             self.cleanup_backups(backups)
 
             result.status = "rejected"
+
             result.errors.append(str(error))
+
             result.summary = (
                 "Execution rejected. Approval was unavailable."
             )
 
             return result.model_dump()
 
-        # STEP 6: Execute files.
+        # STEP 8:
+        # Execute files.
 
         completed_files = []
-
-        # Reset identity tracking for this execution.
-
-        self._written_identities = {}
 
         try:
 
             for generated_file, target in validated_files:
 
-                # Register before writing. If write_file completes
-                # but its caller raises, rollback can recover the
-                # identity from _written_identities.
+                # Register before writing so rollback can
+                # recover identity if a wrapper raises afterward.
 
                 completed_files.append(
                     (
@@ -820,6 +1141,7 @@ class ExecutionEngine:
                     )
 
             result.status = "success"
+
             result.summary = (
                 "All approved frontend files were written successfully."
             )
@@ -830,7 +1152,8 @@ class ExecutionEngine:
                 f"Execution failed: {error}"
             )
 
-            # STEP 7: Roll back completed operations.
+            # STEP 9:
+            # Roll back completed operations.
 
             rollback_errors = self.rollback(
                 completed_files,
@@ -840,11 +1163,13 @@ class ExecutionEngine:
             result.errors.extend(rollback_errors)
 
             result.files_created.clear()
+
             result.files_replaced.clear()
 
             if rollback_errors:
 
                 result.status = "partial_failure"
+
                 result.summary = (
                     "Execution failed and rollback was incomplete. "
                     "Manual inspection is required."
@@ -853,6 +1178,7 @@ class ExecutionEngine:
             else:
 
                 result.status = "rolled_back"
+
                 result.summary = (
                     "Execution failed. File changes were rolled back."
                 )

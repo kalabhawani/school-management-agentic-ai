@@ -4,12 +4,15 @@ import json
 from pathlib import PurePosixPath
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+)
 
 from app.llm.ollama_client import ollama_client
-from app.agents.approval_gate import (
-    approval_gate,
-)
+from app.agents.approval_gate import approval_gate
 
 
 CODING_SYSTEM_PROMPT = """
@@ -52,6 +55,8 @@ RULES:
 14. Do not claim tests have been executed.
 15. Do not include Markdown code fences.
 16. Do not include explanations outside JSON.
+17. Do not introduce unapproved functionality.
+18. Do not modify files outside the approved task.
 
 FILE ACTIONS:
 
@@ -79,13 +84,19 @@ Return valid JSON only.
 """
 
 
+# --------------------------------------------------
+# GENERATED FILE VALIDATION
+# --------------------------------------------------
+
 class GeneratedFile(BaseModel):
 
-    path: str
+    model_config = ConfigDict(extra="forbid")
+
+    path: str = Field(min_length=1, max_length=500)
 
     action: Literal["create", "replace"]
 
-    description: str
+    description: str = Field(min_length=1, max_length=1000)
 
     content: str = Field(min_length=1)
 
@@ -93,19 +104,37 @@ class GeneratedFile(BaseModel):
     @classmethod
     def validate_path(cls, value):
 
+        if (
+            not value
+            or value != value.strip()
+            or "\\" in value
+            or "\x00" in value
+        ):
+            raise ValueError("Invalid file path")
+
         path = PurePosixPath(value)
 
-        if not value or "\\" in value or "\x00" in value:
-            raise ValueError("Invalid file path")
+        # Absolute paths are forbidden.
 
         if path.is_absolute():
             raise ValueError("Absolute paths are forbidden")
 
-        if ".." in path.parts:
+        # Reject path traversal.
+
+        if ".." in value.split("/"):
             raise ValueError("Path traversal is forbidden")
 
-        if not path.parts or path.parts[0].casefold() != "frontend":
+        # Reject non-canonical paths.
+
+        if path.as_posix() != value:
+            raise ValueError("Non-canonical file path")
+
+        # Only files inside frontend/ are permitted.
+
+        if len(path.parts) < 2 or path.parts[0] != "frontend":
             raise ValueError("Frontend files only")
+
+        # Protected directories and files.
 
         forbidden = {
             ".env",
@@ -123,6 +152,8 @@ class GeneratedFile(BaseModel):
         ):
             raise ValueError("Protected path")
 
+        # Protected authentication files.
+
         protected_files = {
             "frontend/src/lib/api.ts",
             "frontend/src/services/auth.service.ts",
@@ -134,9 +165,15 @@ class GeneratedFile(BaseModel):
         return value
 
 
+# --------------------------------------------------
+# CODING AGENT RESPONSE VALIDATION
+# --------------------------------------------------
+
 class CodingAgentResponse(BaseModel):
 
-    summary: str
+    model_config = ConfigDict(extra="forbid")
+
+    summary: str = Field(min_length=1, max_length=5000)
 
     files: list[GeneratedFile] = Field(
         min_length=1,
@@ -147,6 +184,10 @@ class CodingAgentResponse(BaseModel):
 
     assumptions: list[str] = Field(default_factory=list)
 
+
+# --------------------------------------------------
+# CODING AGENT
+# --------------------------------------------------
 
 class CodingAgent:
 
@@ -160,14 +201,16 @@ class CodingAgent:
         backend_plan: str = "",
     ):
 
-        # STEP 1: Verify human approval.
+        # STEP 1:
+        # Verify human approval.
 
         approval = approval_gate.verify_approval(
             approval_id=approval_id,
             approved_plan=approved_plan,
         )
 
-        # STEP 2: Prepare coding instructions.
+        # STEP 2:
+        # Prepare coding instructions.
 
         user_prompt = f"""
 HUMAN APPROVAL:
@@ -208,10 +251,14 @@ IMPLEMENTATION INSTRUCTIONS:
    explicitly authorizes a dependency change.
 8. Do not modify protected authentication files.
 9. Do not write files or execute commands.
-10. Return valid JSON matching the required structure.
+10. Do not delete existing files.
+11. Use create only for new files.
+12. Use replace only when explicitly authorized.
+13. Return valid JSON matching the required structure.
 """
 
-        # STEP 3: Generate source files.
+        # STEP 3:
+        # Generate source files.
 
         result = await ollama_client.generate(
             system_prompt=CODING_SYSTEM_PROMPT,
@@ -219,21 +266,26 @@ IMPLEMENTATION INSTRUCTIONS:
             response_format="json",
         )
 
-        # STEP 4: Parse structured output.
+        # STEP 4:
+        # Parse structured output.
 
         try:
 
             parsed = json.loads(result)
 
-        except json.JSONDecodeError as error:
+        except (json.JSONDecodeError, TypeError) as error:
 
             raise ValueError(
                 f"Coding Agent returned invalid JSON: {error}"
             ) from error
 
+        # STEP 5:
+        # Validate generated response.
+
         response = CodingAgentResponse.model_validate(parsed)
 
-        # STEP 5: Check duplicate paths.
+        # STEP 6:
+        # Check duplicate paths.
 
         paths = [
             item.path.casefold()
@@ -246,11 +298,21 @@ IMPLEMENTATION INSTRUCTIONS:
                 "Coding Agent generated duplicate file paths"
             )
 
+        # STEP 7:
+        # Return validated source files.
+        #
+        # CodingAgent does not write files.
+        # ExecutionEngine owns file execution.
+
         return {
             **response.model_dump(),
             "approval_id": approval_id,
             "approval_verified": True,
         }
 
+
+# --------------------------------------------------
+# SINGLETON
+# --------------------------------------------------
 
 coding_agent = CodingAgent()
