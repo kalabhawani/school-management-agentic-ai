@@ -1,3 +1,4 @@
+
 import hashlib
 import sqlite3
 import uuid
@@ -149,15 +150,13 @@ class ApprovalGate:
                         ADD COLUMN expires_at TEXT
                     """)
 
-                # Migrate legacy approvals using their original
-                # approval timestamp as the expiration timestamp.
-                # Old approvals must not receive a fresh 30-minute window.
+                # Legacy approvals use their original approval
+                # timestamp as expiration. They never receive
+                # a fresh approval validity period.
 
                 connection.execute("""
                     UPDATE implementation_approvals
-
                     SET expires_at = approved_at
-
                     WHERE
                         status = 'APPROVED'
                         AND expires_at IS NULL
@@ -165,13 +164,11 @@ class ApprovalGate:
                 """)
 
                 # Legacy approvals without an approval timestamp
-                # cannot be trusted and must be invalidated.
+                # cannot be trusted.
 
                 connection.execute("""
                     UPDATE implementation_approvals
-
                     SET status = 'EXPIRED'
-
                     WHERE
                         status = 'APPROVED'
                         AND expires_at IS NULL
@@ -194,7 +191,6 @@ class ApprovalGate:
                 connection.execute("""
                     CREATE INDEX IF NOT EXISTS
                     idx_approval_audit_events_approval_id
-
                     ON approval_audit_events(approval_id)
                 """)
 
@@ -249,13 +245,13 @@ class ApprovalGate:
 
         plan_hash = self._hash_plan(approved_plan)
 
-        created_at = self._now()
-
         with closing(self._connect()) as connection:
 
             connection.execute("BEGIN IMMEDIATE")
 
             try:
+
+                created_at = self._now()
 
                 connection.execute(
                     """
@@ -314,29 +310,32 @@ class ApprovalGate:
             "A human approver identity is required.",
         )
 
-        approved_at = datetime.now(timezone.utc)
-
-        expires_at = (
-            approved_at
-            + timedelta(minutes=self.APPROVAL_EXPIRY_MINUTES)
-        ).isoformat()
-
         with closing(self._connect()) as connection:
 
             connection.execute("BEGIN IMMEDIATE")
 
             try:
 
+                # Start the approval validity window only after
+                # acquiring the database write lock.
+
+                approved_at = datetime.now(timezone.utc)
+
+                expires_at = (
+                    approved_at
+                    + timedelta(
+                        minutes=self.APPROVAL_EXPIRY_MINUTES
+                    )
+                ).isoformat()
+
                 cursor = connection.execute(
                     """
                     UPDATE implementation_approvals
-
                     SET
                         status = 'APPROVED',
                         approved_by = ?,
                         approved_at = ?,
                         expires_at = ?
-
                     WHERE
                         approval_id = ?
                         AND status = 'PENDING'
@@ -411,9 +410,7 @@ class ApprovalGate:
                 cursor = connection.execute(
                     """
                     UPDATE implementation_approvals
-
                     SET status = 'REJECTED'
-
                     WHERE
                         approval_id = ?
                         AND status = 'PENDING'
@@ -483,9 +480,7 @@ class ApprovalGate:
                 cursor = connection.execute(
                     """
                     UPDATE implementation_approvals
-
                     SET status = 'CHANGES_REQUESTED'
-
                     WHERE
                         approval_id = ?
                         AND status = 'PENDING'
@@ -582,8 +577,6 @@ class ApprovalGate:
 
         plan_hash = self._hash_plan(approved_plan)
 
-        consumed_at = self._now()
-
         with closing(self._connect()) as connection:
 
             connection.execute("BEGIN IMMEDIATE")
@@ -617,33 +610,49 @@ class ApprovalGate:
                         "Approved plan has been modified."
                     )
 
+                # First perform detailed validation for clear
+                # application-level error messages.
+
                 self._validate_expiration(row)
+
+                # Generate the consumption timestamp after
+                # acquiring the database write lock.
+
+                consumed_at = self._now()
+
+                # Enforce expiration again in the atomic SQL
+                # state transition itself.
 
                 cursor = connection.execute(
                     """
                     UPDATE implementation_approvals
-
                     SET
                         status = 'CONSUMED',
                         consumed_at = ?
-
                     WHERE
                         approval_id = ?
                         AND plan_hash = ?
                         AND status = 'APPROVED'
+                        AND expires_at IS NOT NULL
+                        AND julianday(expires_at) > julianday(?)
                     """,
                     (
                         consumed_at,
                         approval_id,
                         plan_hash,
+                        consumed_at,
                     ),
                 )
 
                 if cursor.rowcount != 1:
 
                     raise ApprovalError(
-                        "Approval is invalid, modified, or already consumed."
+                        "Approval expired or is invalid, modified, "
+                        "or already consumed."
                     )
+
+                # Status transition and audit insertion are part
+                # of the same transaction.
 
                 self._record_audit_event(
                     connection,
@@ -706,11 +715,8 @@ class ApprovalGate:
                     actor,
                     details,
                     created_at
-
                 FROM approval_audit_events
-
                 WHERE approval_id = ?
-
                 ORDER BY event_id ASC
                 """,
                 (approval_id,),
