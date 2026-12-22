@@ -177,7 +177,15 @@ async def test_process_task_verifies_approval(monkeypatch):
             frontend_plan="Create React page",
             approval_id="invalid",
             approved_plan="Invalid plan",
+            approved_files=[
+                {
+                    "path": "frontend/src/app.tsx",
+                    "action": "create",
+                }
+            ],
         )
+
+
 
 
 @pytest.mark.asyncio
@@ -209,6 +217,12 @@ async def test_process_task_rejects_invalid_json(monkeypatch):
             frontend_plan="Create React page",
             approval_id="test-id",
             approved_plan="Approved plan",
+            approved_files=[
+                {
+                    "path": "frontend/src/app.tsx",
+                    "action": "create",
+                }
+            ],
         )
 
 
@@ -258,4 +272,10 @@ async def test_process_task_rejects_duplicate_paths(monkeypatch):
             frontend_plan="Create page",
             approval_id="test-id",
             approved_plan="Approved plan",
+            approved_files=[
+                {
+                    "path": "frontend/src/app.tsx",
+                    "action": "create",
+                }
+            ],
         )

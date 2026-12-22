@@ -11,7 +11,12 @@ from pathlib import Path, PurePosixPath
 
 from pydantic import BaseModel, Field, ValidationError
 
-from app.agents.coding_agent import CodingAgentResponse
+from app.agents.coding_agent import (
+    CodingAgentResponse,
+    ApprovedFileManifest,
+    AUTHORIZATION_VERSION,
+)
+
 from app.agents.approval_gate import (
     approval_gate,
     ApprovalError,
@@ -203,8 +208,6 @@ class ExecutionEngine:
                 "Cannot hash a non-regular file"
             )
 
-        digest = hashlib.sha256()
-
         flags = os.O_RDONLY
 
         if hasattr(os, "O_NOFOLLOW"):
@@ -214,6 +217,23 @@ class ExecutionEngine:
 
         try:
 
+            opened_info = os.fstat(descriptor)
+
+            if not stat.S_ISREG(opened_info.st_mode):
+                raise ValueError(
+                    "Opened file is not a regular file"
+                )
+
+            if (
+                opened_info.st_dev != info.st_dev
+                or opened_info.st_ino != info.st_ino
+            ):
+                raise ValueError(
+                    "File changed while opening for hashing"
+                )
+
+            digest = hashlib.sha256()
+
             with os.fdopen(descriptor, "rb") as file:
 
                 descriptor = -1
@@ -222,15 +242,15 @@ class ExecutionEngine:
                     lambda: file.read(64 * 1024),
                     b"",
                 ):
-
                     digest.update(chunk)
+
+            return digest.hexdigest()
 
         finally:
 
             if descriptor >= 0:
                 os.close(descriptor)
 
-        return digest.hexdigest()
 
     # --------------------------------------------------
     # FILE VALIDATION
@@ -382,7 +402,10 @@ class ExecutionEngine:
             relative_path.as_posix()
         )
 
-        if validated_target.is_symlink() or not validated_target.is_file():
+        if (
+            validated_target.is_symlink()
+            or not validated_target.is_file()
+        ):
             raise ValueError(
                 "Backup target is no longer a regular file"
             )
@@ -403,68 +426,129 @@ class ExecutionEngine:
 
         backup_directory = self.backup_root / timestamp
 
-        backup_directory.mkdir(
-            parents=True,
-            exist_ok=False,
-        )
+        backup_created = False
 
-        self.validate_backup_root()
+        try:
 
-        backup_file = backup_directory / relative_path
-
-        backup_file.parent.mkdir(
-            parents=True,
-            exist_ok=True,
-        )
-
-        # Recheck the source before copying.
-
-        self.validate_path(relative_path.as_posix())
-
-        if self.file_identity(validated_target) != original_identity:
-            raise ValueError(
-                "Backup target changed during backup preparation"
+            backup_directory.mkdir(
+                parents=True,
+                exist_ok=False,
             )
 
-        shutil.copy2(
-            validated_target,
-            backup_file,
-        )
+            backup_created = True
 
-        # Verify backup integrity.
+            self.validate_backup_root()
 
-        backup_hash = self.file_hash(backup_file)
+            backup_file = backup_directory / relative_path
 
-        if backup_hash != original_hash:
-            raise ValueError(
-                "Backup integrity verification failed"
+            backup_file.parent.mkdir(
+                parents=True,
+                exist_ok=True,
             )
 
-        if self.file_identity(validated_target) != original_identity:
-            raise ValueError(
-                "Backup source changed during backup"
+            # Revalidate source before copying.
+
+            self.validate_path(
+                relative_path.as_posix()
             )
 
-        self._backup_hashes[backup_file] = backup_hash
+            if self.file_identity(
+                validated_target
+            ) != original_identity:
 
-        return backup_file
+                raise ValueError(
+                    "Backup target changed during preparation"
+                )
+
+            shutil.copy2(
+                validated_target,
+                backup_file,
+            )
+
+            # Verify backup integrity.
+
+            backup_hash = self.file_hash(
+                backup_file
+            )
+
+            if backup_hash != original_hash:
+
+                raise ValueError(
+                    "Backup integrity verification failed"
+                )
+
+            # Verify original source has not changed.
+
+            if self.file_identity(
+                validated_target
+            ) != original_identity:
+
+                raise ValueError(
+                    "Backup source identity changed"
+                )
+
+            if self.file_hash(
+                validated_target
+            ) != original_hash:
+
+                raise ValueError(
+                    "Backup source content changed"
+                )
+
+            self._backup_hashes[backup_file] = backup_hash
+
+            return backup_file
+
+        except Exception:
+
+            # Remove incomplete backup directory.
+
+            if backup_created:
+
+                try:
+
+                    self.validate_backup_root()
+
+                    if (
+                        backup_directory.exists()
+                        and not backup_directory.is_symlink()
+                    ):
+
+                        resolved = backup_directory.resolve(
+                            strict=True
+                        )
+
+                        resolved.relative_to(
+                            self.backup_root.resolve(
+                                strict=True
+                            )
+                        )
+
+                        shutil.rmtree(
+                            backup_directory
+                        )
+
+                except (OSError, ValueError):
+                    pass
+
+            raise
 
     # --------------------------------------------------
     # BACKUP CLEANUP
     # --------------------------------------------------
 
+
     def cleanup_backups(self, backups):
 
-        self.validate_backup_root()
-
         try:
+
+            self.validate_backup_root()
 
             backup_root = self.backup_root.resolve(
                 strict=True
             )
 
-        except OSError:
-
+        except (OSError, ValueError):
             return
 
         directories = set()
@@ -491,7 +575,6 @@ class ExecutionEngine:
                 directories.add(directory)
 
             except ValueError:
-
                 continue
 
         for directory in directories:
@@ -501,9 +584,13 @@ class ExecutionEngine:
                 if directory.is_symlink():
                     continue
 
-                resolved = directory.resolve(strict=True)
+                resolved = directory.resolve(
+                    strict=True
+                )
 
-                resolved.relative_to(backup_root)
+                resolved.relative_to(
+                    backup_root
+                )
 
                 if resolved.parent != backup_root:
                     continue
@@ -512,15 +599,18 @@ class ExecutionEngine:
                     shutil.rmtree(directory)
 
             except (OSError, ValueError):
+                continue
 
-                pass
-
-        # Remove hashes for cleaned backup files.
+        # Remove hash records for deleted backups.
 
         for backup in list(self._backup_hashes):
 
             if not backup.exists():
-                self._backup_hashes.pop(backup, None)
+                self._backup_hashes.pop(
+                    backup,
+                    None,
+                )
+
 
     # --------------------------------------------------
     # FILE WRITING
@@ -854,6 +944,8 @@ class ExecutionEngine:
     # LOCKED EXECUTION
     # --------------------------------------------------
 
+
+
     def _execute_locked(
         self,
         generated_response: dict,
@@ -862,23 +954,42 @@ class ExecutionEngine:
         result: ExecutionResult,
     ) -> dict:
 
-        # STEP 1:
-        # Validate input and approval metadata.
+        # STEP 1: Validate response structure.
 
         if not isinstance(generated_response, dict):
-
             result.status = "rejected"
-
             result.summary = "Invalid generated response."
-
             result.errors.append(
                 "Generated response must be a dictionary."
             )
-
             return result.model_dump()
 
-        # Allow only CodingAgent response fields and its
-        # known approval metadata.
+        if any(not isinstance(key, str) for key in generated_response):
+            result.status = "rejected"
+            result.summary = "Invalid generated response."
+            result.errors.append(
+                "Generated response contains invalid field names."
+            )
+            return result.model_dump()
+
+
+        # Validate approval metadata inside generated response.
+
+        if generated_response.get("approval_id") != approval_id:
+            result.status = "rejected"
+            result.summary = "Approval ID mismatch."
+            result.errors.append(
+                "Response approval ID does not match the supplied approval ID."
+            )
+            return result.model_dump()
+
+        if generated_response.get("approval_verified") is not True:
+            result.status = "rejected"
+            result.summary = "Invalid approval verification."
+            result.errors.append(
+                "Approval verification must be exactly True."
+            )
+            return result.model_dump()
 
         allowed_fields = {
             "summary",
@@ -887,59 +998,127 @@ class ExecutionEngine:
             "assumptions",
             "approval_id",
             "approval_verified",
+            "implementation_payload",
+            "authorization_version",
         }
 
-        unexpected_fields = (
-            set(generated_response) - allowed_fields
-        )
+        unexpected_fields = set(generated_response) - allowed_fields
 
         if unexpected_fields:
-
             result.status = "rejected"
-
             result.summary = "Invalid generated response."
-
             result.errors.append(
                 "Unexpected response fields: "
                 + ", ".join(sorted(unexpected_fields))
             )
-
             return result.model_dump()
 
-        # Check metadata consistency when supplied.
+        # STEP 2: Validate approval identity.
 
-        response_approval_id = generated_response.get(
-            "approval_id"
-        )
+        response_approval_id = generated_response.get("approval_id")
 
         if (
-            response_approval_id is not None
-            and response_approval_id != approval_id
+            not isinstance(response_approval_id, str)
+            or response_approval_id != approval_id
         ):
-
             result.status = "rejected"
-
             result.summary = "Approval identity mismatch."
-
             result.errors.append(
                 "Generated response approval ID does not match execution approval."
             )
-
             return result.model_dump()
 
-        if generated_response.get("approval_verified") is False:
-
+        if generated_response.get("approval_verified") is not True:
             result.status = "rejected"
-
             result.summary = "Approval verification failed."
-
             result.errors.append(
                 "CodingAgent did not verify human approval."
             )
-
             return result.model_dump()
 
-        # Remove transport metadata before strict Pydantic validation.
+        # STEP 3: Validate authorization version.
+
+        if (
+            type(generated_response.get("authorization_version")) is not int
+            or generated_response["authorization_version"]
+            != AUTHORIZATION_VERSION
+        ):
+            result.status = "rejected"
+            result.summary = "Invalid authorization version."
+            result.errors.append(
+                "Unsupported implementation authorization version."
+            )
+            return result.model_dump()
+
+        # STEP 4: Validate implementation payload.
+
+        implementation_payload = generated_response.get(
+            "implementation_payload"
+        )
+
+        if not isinstance(implementation_payload, dict):
+            result.status = "rejected"
+            result.summary = "Missing implementation authorization."
+            result.errors.append(
+                "Implementation payload must be a dictionary."
+            )
+            return result.model_dump()
+
+        expected_payload_fields = {
+            "authorization_version",
+            "task",
+            "product_requirements",
+            "frontend_plan",
+            "backend_plan",
+            "approved_files",
+        }
+
+        if set(implementation_payload) != expected_payload_fields:
+            result.status = "rejected"
+            result.summary = "Invalid implementation authorization."
+            result.errors.append(
+                "Implementation payload has missing or unexpected fields."
+            )
+            return result.model_dump()
+
+        if (
+            type(implementation_payload["authorization_version"]) is not int
+            or implementation_payload["authorization_version"]
+            != AUTHORIZATION_VERSION
+        ):
+            result.status = "rejected"
+            result.summary = "Invalid implementation authorization."
+            result.errors.append(
+                "Implementation payload authorization version is invalid."
+            )
+            return result.model_dump()
+
+        for field in (
+            "task",
+            "product_requirements",
+            "frontend_plan",
+            "backend_plan",
+        ):
+            if not isinstance(implementation_payload[field], str):
+                result.status = "rejected"
+                result.summary = "Invalid implementation authorization."
+                result.errors.append(
+                    f"Invalid implementation payload field: {field}"
+                )
+                return result.model_dump()
+
+        try:
+            approved_manifest = ApprovedFileManifest(
+                files=implementation_payload["approved_files"]
+            )
+
+        except Exception as error:
+            result.status = "rejected"
+            result.summary = "Invalid approved file manifest."
+            result.errors.append(str(error))
+            return result.model_dump()
+
+        # STEP 5: Validate CodingAgent response.
 
         response_payload = {
             key: generated_response[key]
@@ -952,93 +1131,97 @@ class ExecutionEngine:
             if key in generated_response
         }
 
-        # STEP 2:
-        # Validate CodingAgent response.
-
         try:
-
             response = CodingAgentResponse.model_validate(
                 response_payload
             )
 
         except ValidationError as error:
-
             result.status = "rejected"
-
             result.summary = "Invalid generated response."
-
             result.errors = [
                 f"{item['loc']}: {item['msg']}"
                 for item in error.errors()
             ]
-
             return result.model_dump()
 
         result.summary = response.summary
 
-        # STEP 3:
-        # Validate generated files.
+        # STEP 6: Ensure generated files exactly match approval.
+
+        approved_files = {
+            item.path.casefold(): item
+            for item in approved_manifest.files
+        }
+
+        generated_files = {
+            item.path.casefold(): item
+            for item in response.files
+        }
+
+        if set(approved_files) != set(generated_files):
+            result.status = "rejected"
+            result.summary = "Approved file manifest mismatch."
+            result.errors.append(
+                "Generated files do not exactly match the approved manifest."
+            )
+            return result.model_dump()
+
+        for path, generated_file in generated_files.items():
+            approved_file = approved_files[path]
+
+            if generated_file.action != approved_file.action:
+                result.status = "rejected"
+                result.summary = "Approved file action mismatch."
+                result.errors.append(
+                    f"Unapproved file action: {generated_file.path}"
+                )
+                return result.model_dump()
+
+        # STEP 7: Validate filesystem targets.
 
         try:
-
-            validated_files = self.validate_generated_files(
-                response
-            )
+            validated_files = self.validate_generated_files(response)
 
         except ValueError as error:
-
             result.status = "rejected"
-
             result.summary = (
                 "Execution rejected. File validation failed."
             )
-
             result.errors.append(str(error))
-
             return result.model_dump()
 
-        # STEP 4:
-        # Verify human approval.
+        # STEP 8: Verify approval against the complete payload.
 
         try:
-
             approval_gate.verify_approval(
                 approval_id=approval_id,
                 approved_plan=approved_plan,
+                implementation_payload=implementation_payload,
             )
 
         except ApprovalError as error:
-
             result.status = "rejected"
-
             result.summary = (
                 "Human approval verification failed."
             )
-
             result.errors.append(str(error))
-
             return result.model_dump()
 
-        # STEP 5:
-        # Reset execution tracking.
+        # STEP 9: Reset execution tracking.
 
         backups = {}
 
         self._written_identities = {}
-
         self._backup_hashes = {}
 
-        # STEP 6:
-        # Create backups before consuming approval.
+        # STEP 10: Create backups before consuming approval.
 
         try:
-
             for generated_file, target in validated_files:
 
                 if generated_file.action == "replace":
-
                     backup = self.create_backup(target)
-
                     backups[target] = backup
 
                     result.backups_created.append(
@@ -1050,63 +1233,45 @@ class ExecutionEngine:
                     )
 
                 else:
-
                     backups[target] = None
 
         except Exception as error:
-
             self.cleanup_backups(backups)
 
             result.status = "rejected"
-
             result.errors.append(
                 f"Backup creation failed: {error}"
             )
-
             result.summary = (
                 "Execution rejected because backups could not be created."
             )
-
             return result.model_dump()
 
-        # STEP 7:
-        # Consume approval before filesystem execution.
-        #
-        # This prevents reuse of the same approval.
-        # Failed execution requires a new human approval.
+        # STEP 11: Consume the same approval and payload.
 
         try:
-
             approval_gate.consume_approval(
                 approval_id=approval_id,
                 approved_plan=approved_plan,
+                implementation_payload=implementation_payload,
             )
 
         except ApprovalError as error:
-
             self.cleanup_backups(backups)
 
             result.status = "rejected"
-
             result.errors.append(str(error))
-
             result.summary = (
                 "Execution rejected. Approval was unavailable."
             )
-
             return result.model_dump()
 
-        # STEP 8:
-        # Execute files.
+        # STEP 12: Execute approved files.
 
         completed_files = []
 
         try:
-
             for generated_file, target in validated_files:
-
-                # Register before writing so rollback can
-                # recover identity if a wrapper raises afterward.
 
                 completed_files.append(
                     (
@@ -1129,31 +1294,25 @@ class ExecutionEngine:
                 )
 
                 if generated_file.action == "create":
-
                     result.files_created.append(
                         generated_file.path
                     )
-
                 else:
-
                     result.files_replaced.append(
                         generated_file.path
                     )
 
             result.status = "success"
-
             result.summary = (
                 "All approved frontend files were written successfully."
             )
 
         except Exception as error:
-
             result.errors.append(
                 f"Execution failed: {error}"
             )
 
-            # STEP 9:
-            # Roll back completed operations.
+            # STEP 13: Roll back completed operations.
 
             rollback_errors = self.rollback(
                 completed_files,
@@ -1163,22 +1322,16 @@ class ExecutionEngine:
             result.errors.extend(rollback_errors)
 
             result.files_created.clear()
-
             result.files_replaced.clear()
 
             if rollback_errors:
-
                 result.status = "partial_failure"
-
                 result.summary = (
                     "Execution failed and rollback was incomplete. "
                     "Manual inspection is required."
                 )
-
             else:
-
                 result.status = "rolled_back"
-
                 result.summary = (
                     "Execution failed. File changes were rolled back."
                 )
