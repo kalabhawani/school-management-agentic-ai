@@ -518,7 +518,7 @@ INSTRUCTIONS:
         # Allow controlled revision rounds.
 
         if (
-            state.get("revision_required", False)
+            validation_result.verdict == "NEEDS_REVISION"
             and revision_count < MAX_REVISION_ROUNDS
         ):
             return "revise_plans"
