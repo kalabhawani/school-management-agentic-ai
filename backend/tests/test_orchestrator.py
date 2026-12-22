@@ -5,9 +5,8 @@ from unittest.mock import AsyncMock
 import pytest
 
 import app.agents.orchestrator as orchestrator_module
-
 from app.agents.orchestrator import OrchestratorAgent
-from app.schemas.validation import ValidationResult, ValidationIssue
+from app.schemas.validation import ValidationIssue, ValidationResult
 
 
 def make_validation_result(verdict):
@@ -131,7 +130,7 @@ async def test_successful_planning_workflow(setup_orchestrator):
 @pytest.mark.asyncio
 async def test_blocked_workflow_stops_revision(setup_orchestrator):
 
-    agent, product, frontend, backend, validation = (
+    agent, _product, frontend, backend, validation = (
         setup_orchestrator
     )
 
@@ -153,7 +152,7 @@ async def test_blocked_workflow_stops_revision(setup_orchestrator):
 @pytest.mark.asyncio
 async def test_successful_revision_cycle(setup_orchestrator):
 
-    agent, product, frontend, backend, validation = (
+    agent, _product, frontend, backend, validation = (
         setup_orchestrator
     )
 
@@ -180,7 +179,7 @@ async def test_revision_limit_requires_human_review(
     setup_orchestrator,
 ):
 
-    agent, product, frontend, backend, validation = (
+    agent, _product, frontend, backend, validation = (
         setup_orchestrator
     )
 
@@ -210,7 +209,7 @@ async def test_open_questions_require_human_review(
     setup_orchestrator,
 ):
 
-    agent, product, frontend, backend, validation = (
+    agent, _product, _frontend, _backend, validation = (
         setup_orchestrator
     )
 
@@ -284,7 +283,7 @@ async def test_revision_method_enforces_maximum_limit(
 async def test_backend_receives_revised_frontend_plan(
     setup_orchestrator,
 ):
-    agent, product, frontend, backend, validation = (
+    agent, _product, frontend, backend, validation = (
         setup_orchestrator
     )
 
@@ -315,7 +314,7 @@ async def test_backend_receives_revised_frontend_plan(
 async def test_frontend_revision_receives_existing_plan(
     setup_orchestrator,
 ):
-    agent, product, frontend, backend, validation = (
+    agent, _, frontend, _, validation = (
         setup_orchestrator
     )
 
@@ -345,7 +344,7 @@ async def test_frontend_revision_receives_existing_plan(
 async def test_product_agent_not_revised_for_backend_only_issue(
     setup_orchestrator,
 ):
-    agent, product, frontend, backend, validation = (
+    agent, product, _frontend, _backend, validation = (
         setup_orchestrator
     )
 
@@ -365,7 +364,7 @@ async def test_product_agent_not_revised_for_backend_only_issue(
 async def test_product_agent_revised_for_product_issue(
     setup_orchestrator,
 ):
-    agent, product, frontend, backend, validation = (
+    agent, product, _frontend, _backend, validation = (
         setup_orchestrator
     )
 

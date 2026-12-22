@@ -1,7 +1,6 @@
 
 import re
 
-
 REQUIRED_ENDPOINTS = [
     ("POST", "/api/auth/login"),
     ("POST", "/api/auth/refresh"),
@@ -286,45 +285,51 @@ def _check_redis_scope(
 
     redis_action_patterns = [
         # Action before Redis.
-        r"\b("
-        r"use|add|install|introduce|"
-        r"require|implement|"
-        r"depend on|integrate|"
-        r"configure|deploy|"
-        r"adopt|enable|"
-        r"set up|"
-        r"should use|"
-        r"must use|"
-        r"need to use|"
-        r"needs to use"
-        r")\b.*\bredis\b",
+        (
+            r"\b("
+            r"use|add|install|introduce|"
+            r"require|implement|"
+            r"depend on|integrate|"
+            r"configure|deploy|"
+            r"adopt|enable|"
+            r"set up|"
+            r"should use|"
+            r"must use|"
+            r"need to use|"
+            r"needs to use"
+            r")\b.*\bredis\b"
+        ),
 
         # Redis before action.
-        r"\bredis\b.*\b("
-        r"will be used|"
-        r"should be used|"
-        r"must be used|"
-        r"needs to be used|"
-        r"need to be used|"
-        r"needs to be installed|"
-        r"should be installed|"
-        r"must be installed|"
-        r"is required|"
-        r"will be integrated|"
-        r"should be integrated|"
-        r"will be configured|"
-        r"should be configured|"
-        r"will be deployed"
-        r")\b",
+        (
+            r"\bredis\b.*\b("
+            r"will be used|"
+            r"should be used|"
+            r"must be used|"
+            r"needs to be used|"
+            r"need to be used|"
+            r"needs to be installed|"
+            r"should be installed|"
+            r"must be installed|"
+            r"is required|"
+            r"will be integrated|"
+            r"should be integrated|"
+            r"will be configured|"
+            r"should be configured|"
+            r"will be deployed"
+            r")\b"
+        ),
 
         # Redis explicitly proposed for a purpose.
-        r"\bredis\b.*\b("
-        r"for caching|"
-        r"for session management|"
-        r"for authentication|"
-        r"as a cache|"
-        r"as session storage"
-        r")\b",
+        (
+            r"\bredis\b.*\b("
+            r"for caching|"
+            r"for session management|"
+            r"for authentication|"
+            r"as a cache|"
+            r"as session storage"
+            r")\b"
+        ),
     ]
 
     for agent_name, plan in plans.items():
@@ -400,45 +405,55 @@ def _check_backend_technology(
 
     backend_patterns = [
         # Next.js assigned backend responsibility.
-        r"\bnext\.?js\b.*\b("
-        r"backend implementation|"
-        r"backend server|"
-        r"API server|"
-        r"server implementation|"
-        r"backend endpoints"
-        r")\b",
+        (
+            r"\bnext\.?js\b.*\b("
+            r"backend implementation|"
+            r"backend server|"
+            r"API server|"
+            r"server implementation|"
+            r"backend endpoints"
+            r")\b"
+        ),
 
         # Backend responsibility assigned to Next.js.
-        r"\b("
-        r"backend implementation|"
-        r"backend server|"
-        r"API server|"
-        r"server implementation"
-        r")\b.*\bnext\.?js\b",
+        (
+            r"\b("
+            r"backend implementation|"
+            r"backend server|"
+            r"API server|"
+            r"server implementation"
+            r")\b.*\bnext\.?js\b"
+        ),
 
         # Next.js API routes and route handlers.
-        r"\bnext\.?js\b.*\b("
-        r"API routes?|"
-        r"route handlers?|"
-        r"API endpoints?"
-        r")\b",
+        (
+            r"\bnext\.?js\b.*\b("
+            r"API routes?|"
+            r"route handlers?|"
+            r"API endpoints?"
+            r")\b"
+        ),
 
         # Explicit technology assignment.
-        r"\b("
-        r"use|implement|build|"
-        r"replace|run|"
-        r"configure|deploy"
-        r")\b.*\bnext\.?js\b.*\b("
-        r"backend|server|API"
-        r")\b",
+        (
+            r"\b("
+            r"use|implement|build|"
+            r"replace|run|"
+            r"configure|deploy"
+            r")\b.*\bnext\.?js\b.*\b("
+            r"backend|server|API"
+            r")\b"
+        ),
 
         # Next.js described as the backend.
-        r"\bnext\.?js\b.*\b("
-        r"will|should|must|"
-        r"can|is|acts as"
-        r")\b.*\b("
-        r"backend|server|API server"
-        r")\b",
+        (
+            r"\bnext\.?js\b.*\b("
+            r"will|should|must|"
+            r"can|is|acts as"
+            r")\b.*\b("
+            r"backend|server|API server"
+            r")\b"
+        ),
     ]
 
     for statement in _sentences(backend_plan):

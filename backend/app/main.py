@@ -1,11 +1,12 @@
-
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.database.connection import check_database_connection
-from app.config import APP_NAME
+from sqlalchemy.exc import SQLAlchemyError
+
 from app.api.agent import router as agent_router
-from app.llm.ollama_client import ollama_client
 from app.api.auth import router as auth_router
+from app.config import APP_NAME
+from app.database.connection import check_database_connection
+from app.llm.ollama_client import ollama_client
 
 app = FastAPI(
     title=APP_NAME,
@@ -56,24 +57,26 @@ async def ollama_health():
             "installed_models": models,
         }
 
-    except Exception as error:
+    except SQLAlchemyError as error:
         return {
             "status": "disconnected",
             "error": str(error),
         }
+
+
 @app.get("/health/database")
 async def database_health():
     try:
         check_database_connection()
+
         return {
             "status": "connected",
-            "database": "school_management"
+            "database": "school_management",
         }
-    except Exception as error:
+
+    except SQLAlchemyError as error:
         return {
             "status": "disconnected",
-            "error": str(error)
+            "error": str(error),
         }
-
-
 

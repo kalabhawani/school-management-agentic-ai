@@ -1,10 +1,9 @@
 
 import pytest
 
-from app.agents.execution_engine import ExecutionEngine
 from app.agents.approval_gate import approval_gate
 from app.agents.coding_agent import AUTHORIZATION_VERSION
-
+from app.agents.execution_engine import ExecutionEngine
 
 # --------------------------------------------------
 # FIXTURES

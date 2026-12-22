@@ -1,20 +1,17 @@
 import re
 from typing import TypedDict
 
-from langgraph.graph import StateGraph, START, END
+from langgraph.graph import END, START, StateGraph
 
-from app.agents.product_agent import product_agent
-from app.agents.frontend_agent import frontend_agent
 from app.agents.backend_agent import backend_agent
-from app.agents.validation_agent import validation_agent
-
+from app.agents.frontend_agent import frontend_agent
 from app.agents.plan_checks import validate_plans
-
+from app.agents.product_agent import product_agent
+from app.agents.validation_agent import validation_agent
 from app.schemas.validation import (
     ValidationIssue,
     ValidationResult,
 )
-
 
 MAX_REVISION_ROUNDS = 2
 

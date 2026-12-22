@@ -4,9 +4,8 @@ import hmac
 import json
 import sqlite3
 import uuid
-
 from contextlib import closing
-from datetime import datetime, timezone, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 
@@ -36,7 +35,7 @@ class ApprovalGate:
 
     @staticmethod
     def _now():
-        return datetime.now(timezone.utc).isoformat()
+        return datetime.now(UTC).isoformat()
 
     @staticmethod
     def _hash_plan(plan: str) -> str:
@@ -196,9 +195,9 @@ class ApprovalGate:
                 "Approval expiration must include a timezone."
             )
 
-        expiry_time = expiry_time.astimezone(timezone.utc)
+        expiry_time = expiry_time.astimezone(UTC)
 
-        if datetime.now(timezone.utc) >= expiry_time:
+        if datetime.now(UTC) >= expiry_time:
             raise ApprovalError(
                 "Approval has expired. Human approval is required again."
             )
@@ -531,7 +530,7 @@ class ApprovalGate:
 
             try:
 
-                approved_at = datetime.now(timezone.utc)
+                approved_at = datetime.now(UTC)
 
                 expires_at = (
                     approved_at

@@ -1,20 +1,18 @@
 
 import uuid
-
-
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.database.models import User, RefreshToken
+from app.config import REFRESH_TOKEN_EXPIRE_DAYS
 from app.core.security import (
-    verify_password,
     create_access_token,
     generate_refresh_token,
     hash_refresh_token,
+    verify_password,
 )
-from app.config import REFRESH_TOKEN_EXPIRE_DAYS
+from app.database.models import RefreshToken, User
 
 
 class AuthenticationError(Exception):
@@ -53,7 +51,7 @@ def create_login_tokens(
     db: Session,
     user: User,
 ):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     access_token = create_access_token(
         user_id=str(user.id),
@@ -82,7 +80,7 @@ def rotate_refresh_token(
     db: Session,
     raw_token: str,
 ):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     token_hash = hash_refresh_token(raw_token)
 
     record = db.scalar(
@@ -147,7 +145,7 @@ def revoke_refresh_token(
     db: Session,
     raw_token: str,
 ):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     record = db.scalar(
         select(RefreshToken)
@@ -169,7 +167,7 @@ def revoke_all_user_refresh_tokens(
     db: Session,
     user_id: uuid.UUID,
 ):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     db.execute(
         update(RefreshToken)

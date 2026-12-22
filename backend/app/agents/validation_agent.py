@@ -1,12 +1,10 @@
 
 import json
-
 from collections import Counter
 
 from pydantic import ValidationError
 
 from app.llm.ollama_client import ollama_client
-
 from app.schemas.validation import (
     CONFIRMED_DECISIONS,
     ValidationResult,
@@ -359,13 +357,12 @@ Return your structured validation result.
                         "Invalid NEEDS_REVISION verdict."
                     )
 
-            elif result.verdict == "BLOCKED":
+            elif result.verdict == "BLOCKED" and not human_blockers:
 
-                if not human_blockers:
-                    raise ValidationAgentError(
-                        "Invalid BLOCKED verdict: no critical "
-                        "human intervention issue exists."
-                    )
+                raise ValidationAgentError(
+                    "Invalid BLOCKED verdict: no critical "
+                    "human intervention issue exists."
+                )
 
             return result
 

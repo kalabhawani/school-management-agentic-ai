@@ -1,12 +1,11 @@
 import sqlite3
-from datetime import datetime, timezone, timedelta
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+from threading import Barrier
 
 import pytest
 
-from app.agents.approval_gate import ApprovalGate, ApprovalError
-
-from concurrent.futures import ThreadPoolExecutor
-from threading import Barrier
+from app.agents.approval_gate import ApprovalError, ApprovalGate
 
 
 @pytest.fixture
@@ -111,7 +110,7 @@ def test_expired_approval_cannot_be_verified(
     approval_id = approved_record["approval"]["approval_id"]
 
     expired_at = (
-        datetime.now(timezone.utc)
+        datetime.now(UTC)
         - timedelta(minutes=1)
     ).isoformat()
 
@@ -145,7 +144,7 @@ def test_expired_approval_cannot_be_consumed(
     approval_id = approved_record["approval"]["approval_id"]
 
     expired_at = (
-        datetime.now(timezone.utc)
+        datetime.now(UTC)
         - timedelta(minutes=1)
     ).isoformat()
 
@@ -276,7 +275,7 @@ def test_existing_database_migrates_without_losing_records(
     database_path = state_directory / "approvals.sqlite3"
 
     approved_at = datetime.now(
-        timezone.utc
+        UTC
     ).isoformat()
 
     # Simulate the previous database schema.

@@ -1,14 +1,14 @@
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import URL
-from sqlalchemy.orm import sessionmaker, DeclarativeBase
+from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from app.config import (
-    DATABASE_USER,
-    DATABASE_PASSWORD,
     DATABASE_HOST,
-    DATABASE_PORT,
     DATABASE_NAME,
+    DATABASE_PASSWORD,
+    DATABASE_PORT,
+    DATABASE_USER,
 )
 
 database_url = URL.create(

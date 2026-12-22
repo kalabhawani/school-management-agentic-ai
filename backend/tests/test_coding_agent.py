@@ -10,7 +10,6 @@ from app.agents.coding_agent import (
     GeneratedFile,
 )
 
-
 # --------------------------------------------------
 # GENERATED FILE VALIDATION
 # --------------------------------------------------

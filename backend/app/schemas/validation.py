@@ -8,7 +8,6 @@ from pydantic import (
     model_validator,
 )
 
-
 ValidationVerdict = Literal[
     "PASSED",
     "PASS_WITH_OPEN_QUESTIONS",
@@ -221,12 +220,14 @@ class ValidationResult(BaseModel):
                 )
 
         # BLOCKED
-        elif self.verdict == "BLOCKED":
-            if not human_critical_issues:
-                raise ValueError(
-                    "BLOCKED requires at least one "
-                    "critical issue assigned to Human."
-                )
+        elif (
+            self.verdict == "BLOCKED"
+            and not human_critical_issues
+        ):
+            raise ValueError(
+                "BLOCKED requires at least one "
+                "critical issue assigned to Human."
+            )
 
         # Normalize issue descriptions for duplicate checks.
         critical_issue_texts = [

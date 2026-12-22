@@ -1,15 +1,13 @@
 
 import json
+from unittest.mock import AsyncMock, patch
 
 import pytest
-
-from unittest.mock import AsyncMock, patch
 
 from app.agents.validation_agent import (
     ValidationAgent,
     ValidationAgentError,
 )
-
 from app.schemas.validation import ValidationResult
 
 
@@ -154,11 +152,9 @@ async def test_invalid_json_raises_agent_error(
         "app.agents.validation_agent.ollama_client.generate",
         new_callable=AsyncMock,
         return_value="invalid json",
-    ):
+    ), pytest.raises(ValidationAgentError):
 
-        with pytest.raises(ValidationAgentError):
-
-            await agent.process_task(**task_data)
+        await agent.process_task(**task_data)
 
 
 @pytest.mark.asyncio
@@ -174,11 +170,9 @@ async def test_invalid_schema_raises_agent_error(
             "verdict": "INVALID",
             "readiness_recommendation": "Invalid",
         }),
-    ):
+    ), pytest.raises(ValidationAgentError):
 
-        with pytest.raises(ValidationAgentError):
-
-            await agent.process_task(**task_data)
+        await agent.process_task(**task_data)
 
 
 @pytest.mark.asyncio
@@ -195,11 +189,9 @@ async def test_missing_deterministic_finding_raises_error(
         "app.agents.validation_agent.ollama_client.generate",
         new_callable=AsyncMock,
         return_value=valid_response(),
-    ):
+    ), pytest.raises(ValidationAgentError):
 
-        with pytest.raises(ValidationAgentError):
-
-            await agent.process_task(**task_data)
+        await agent.process_task(**task_data)
 
 
 @pytest.mark.asyncio
@@ -260,11 +252,9 @@ async def test_non_string_response_raises_agent_error(
         "app.agents.validation_agent.ollama_client.generate",
         new_callable=AsyncMock,
         return_value={"unexpected": "response"},
-    ):
+    ), pytest.raises(ValidationAgentError):
 
-        with pytest.raises(ValidationAgentError):
-
-            await agent.process_task(**task_data)
+        await agent.process_task(**task_data)
 
 
 @pytest.mark.asyncio
@@ -286,11 +276,9 @@ async def test_extra_deterministic_finding_raises_error(
                 "Invented finding.",
             ],
         ),
-    ):
+    ), pytest.raises(ValidationAgentError):
 
-        with pytest.raises(ValidationAgentError):
-
-            await agent.process_task(**task_data)
+        await agent.process_task(**task_data)
 
 
 @pytest.mark.asyncio
@@ -312,11 +300,9 @@ async def test_duplicate_deterministic_finding_raises_error(
                 "Frontend API path mismatch.",
             ],
         ),
-    ):
+    ), pytest.raises(ValidationAgentError):
 
-        with pytest.raises(ValidationAgentError):
-
-            await agent.process_task(**task_data)
+        await agent.process_task(**task_data)
 
 
 @pytest.mark.asyncio
@@ -329,8 +315,6 @@ async def test_llm_exception_raises_agent_error(
         "app.agents.validation_agent.ollama_client.generate",
         new_callable=AsyncMock,
         side_effect=RuntimeError("Ollama unavailable"),
-    ):
+    ), pytest.raises(ValidationAgentError):
 
-        with pytest.raises(ValidationAgentError):
-
-            await agent.process_task(**task_data)
+        await agent.process_task(**task_data)

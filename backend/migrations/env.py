@@ -1,8 +1,6 @@
 from alembic import context
 
 from app.database.connection import Base, engine
-from app.database.models import User, RefreshToken
-
 
 config = context.config
 

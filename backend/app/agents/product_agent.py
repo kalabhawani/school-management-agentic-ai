@@ -1,6 +1,5 @@
 from app.llm.ollama_client import ollama_client
 
-
 PRODUCT_SYSTEM_PROMPT = """
 You are the Product Manager Agent for a School Management System.
 

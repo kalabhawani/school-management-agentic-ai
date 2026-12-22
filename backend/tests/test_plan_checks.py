@@ -3,7 +3,6 @@ import pytest
 
 from app.agents.plan_checks import validate_plans
 
-
 REQUIRED_ENDPOINTS = """
 POST /api/auth/login
 POST /api/auth/refresh

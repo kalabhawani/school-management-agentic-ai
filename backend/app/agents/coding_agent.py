@@ -1,6 +1,5 @@
 
 import json
-
 from pathlib import PurePosixPath
 from typing import Literal
 
@@ -12,9 +11,8 @@ from pydantic import (
     model_validator,
 )
 
-from app.llm.ollama_client import ollama_client
 from app.agents.approval_gate import approval_gate
-
+from app.llm.ollama_client import ollama_client
 
 MAX_FILES = 20
 MAX_FILE_SIZE = 100_000
@@ -360,7 +358,7 @@ class CodingAgent:
         for name, value in values.items():
 
             if not isinstance(value, str):
-                raise ValueError(
+                raise TypeError(
                     f"{name} must be a string."
                 )
 

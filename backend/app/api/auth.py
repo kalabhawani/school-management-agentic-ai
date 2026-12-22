@@ -1,6 +1,6 @@
-import jwt
 import uuid
 
+import jwt
 from fastapi import (
     APIRouter,
     Cookie,
@@ -9,14 +9,14 @@ from fastapi import (
     Response,
     status,
 )
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.config import (
-    JWT_SECRET_KEY,
-    JWT_ALGORITHM,
-    REFRESH_TOKEN_EXPIRE_DAYS,
     COOKIE_SECURE,
+    JWT_ALGORITHM,
+    JWT_SECRET_KEY,
+    REFRESH_TOKEN_EXPIRE_DAYS,
 )
 from app.database.connection import get_db
 from app.database.models import User
@@ -30,10 +30,9 @@ from app.services.auth_service import (
     AuthenticationError,
     authenticate_user,
     create_login_tokens,
-    rotate_refresh_token,
     revoke_refresh_token,
+    rotate_refresh_token,
 )
-
 
 router = APIRouter(
     prefix="/api/auth",

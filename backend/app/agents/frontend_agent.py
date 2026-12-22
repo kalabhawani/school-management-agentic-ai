@@ -1,7 +1,6 @@
 
 from app.llm.ollama_client import ollama_client
 
-
 FRONTEND_SYSTEM_PROMPT = """
 You are the Senior Frontend Architect Agent.
 
