@@ -75,6 +75,8 @@ class ApprovalGate:
 
         try:
 
+            cls._validate_json_value(payload)
+
             canonical_payload = json.dumps(
                 {
                     "schema_version": cls.PAYLOAD_SCHEMA_VERSION,
@@ -137,7 +139,22 @@ class ApprovalGate:
                 "A valid approval ID is required."
             )
 
-        return approval_id.strip()
+        try:
+            parsed_id = uuid.UUID(approval_id.strip())
+
+        except (ValueError, AttributeError):
+
+            raise ApprovalError(
+                "Approval ID must be a valid UUID."
+            )
+
+        if parsed_id.version != 4:
+
+            raise ApprovalError(
+                "Approval ID must be a UUID4."
+            )
+
+        return str(parsed_id)
 
     @staticmethod
     def _validate_reason(value, message):
@@ -165,13 +182,11 @@ class ApprovalGate:
             )
 
         try:
-
             expiry_time = datetime.fromisoformat(
                 expires_at
             )
 
         except (ValueError, TypeError) as error:
-
             raise ApprovalError(
                 "Approval expiration timestamp is invalid."
             ) from error
@@ -187,6 +202,54 @@ class ApprovalGate:
             raise ApprovalError(
                 "Approval has expired. Human approval is required again."
             )
+
+    @staticmethod
+    def _validate_json_value(value, path="payload"):
+
+        if value is None or isinstance(value, (str, bool, int)):
+            return
+
+        if isinstance(value, float):
+            import math
+
+            if not math.isfinite(value):
+                raise ApprovalError(
+                    f"Invalid numeric value at {path}."
+                )
+
+            return
+
+        if isinstance(value, list):
+
+            for index, item in enumerate(value):
+                ApprovalGate._validate_json_value(
+                    item,
+                    f"{path}[{index}]",
+                )
+
+            return
+
+        if isinstance(value, dict):
+
+            for key, item in value.items():
+
+                if not isinstance(key, str):
+                    raise ApprovalError(
+                        f"Payload dictionary keys must be strings at {path}."
+                    )
+
+                ApprovalGate._validate_json_value(
+                    item,
+                    f"{path}.{key}",
+                )
+
+            return
+
+        raise ApprovalError(
+            f"Unsupported payload value at {path}: "
+            f"{type(value).__name__}."
+        )
+
 
     # --------------------------------------------------
     # DATABASE
@@ -211,6 +274,10 @@ class ApprovalGate:
         )
 
         connection.row_factory = sqlite3.Row
+
+        connection.execute(
+            "PRAGMA foreign_keys = ON"
+        )
 
         return connection
 
@@ -299,7 +366,9 @@ class ApprovalGate:
                     event_type TEXT NOT NULL,
                     actor TEXT NOT NULL,
                     details TEXT,
-                    created_at TEXT NOT NULL
+                    created_at TEXT NOT NULL,
+                    FOREIGN KEY (approval_id)
+                        REFERENCES implementation_approvals(approval_id)
                 )
             """)
 

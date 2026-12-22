@@ -548,12 +548,13 @@ def test_audit_history_records_change_request(gate):
 
 def test_unknown_approval_audit_history_is_rejected(gate):
 
+    unknown_approval_id = "123e4567-e89b-42d3-a456-426614174000"
+
     with pytest.raises(
         ApprovalError,
         match="Approval record does not exist",
     ):
-
-        gate.get_audit_history("unknown-approval")
+        gate.get_audit_history(unknown_approval_id)
 
 
 def test_concurrent_consumption_allows_exactly_one_consumer(
