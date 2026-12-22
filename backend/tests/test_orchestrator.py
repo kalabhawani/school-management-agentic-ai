@@ -263,3 +263,175 @@ def test_revision_limit_routes_to_combine(setup_orchestrator):
         agent.route_after_validation(state)
         == "combine_results"
     )
+
+@pytest.mark.asyncio
+async def test_revision_method_enforces_maximum_limit(
+    setup_orchestrator,
+):
+    agent, *_ = setup_orchestrator
+
+    state = {
+        "revision_count": 2,
+    }
+
+    with pytest.raises(
+        RuntimeError,
+        match="Maximum plan revision rounds exceeded",
+    ):
+        await agent.revise_plans(state)
+
+@pytest.mark.asyncio
+async def test_backend_receives_revised_frontend_plan(
+    setup_orchestrator,
+):
+    agent, product, frontend, backend, validation = (
+        setup_orchestrator
+    )
+
+    frontend.process_task.side_effect = [
+        "Original frontend plan",
+        "Revised frontend plan",
+    ]
+
+    validation.process_task.side_effect = [
+        make_validation_result("NEEDS_REVISION"),
+        make_validation_result("PASSED"),
+    ]
+
+    await agent.process_task(
+        "Create school management login."
+    )
+
+    backend_revision_call = (
+        backend.process_task.call_args_list[1]
+    )
+
+    assert (
+        backend_revision_call.kwargs["frontend_plan"]
+        == "Revised frontend plan"
+    )
+
+@pytest.mark.asyncio
+async def test_frontend_revision_receives_existing_plan(
+    setup_orchestrator,
+):
+    agent, product, frontend, backend, validation = (
+        setup_orchestrator
+    )
+
+    validation.process_task.side_effect = [
+        make_validation_result("NEEDS_REVISION"),
+        make_validation_result("PASSED"),
+    ]
+
+    await agent.process_task(
+        "Create school management login."
+    )
+
+    frontend_revision_call = (
+        frontend.process_task.call_args_list[1]
+    )
+
+    assert (
+        frontend_revision_call.kwargs["current_plan"]
+        == "Frontend plan"
+    )
+
+    assert frontend_revision_call.kwargs[
+        "product_requirements"
+    ] == "Product requirements"
+
+@pytest.mark.asyncio
+async def test_product_agent_not_revised_for_backend_only_issue(
+    setup_orchestrator,
+):
+    agent, product, frontend, backend, validation = (
+        setup_orchestrator
+    )
+
+    validation.process_task.side_effect = [
+        make_validation_result("NEEDS_REVISION"),
+        make_validation_result("PASSED"),
+    ]
+
+    await agent.process_task(
+        "Create school management login."
+    )
+
+    product.process_task.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_product_agent_revised_for_product_issue(
+    setup_orchestrator,
+):
+    agent, product, frontend, backend, validation = (
+        setup_orchestrator
+    )
+
+    from app.schemas.validation import ValidationIssue
+
+    first_result = make_validation_result(
+        "NEEDS_REVISION"
+    )
+
+    first_result.critical_issues = [
+        ValidationIssue(
+            issue="Missing admission business requirement.",
+            responsible_agent="Product",
+            required_change="Define admission requirements.",
+            priority="HIGH",
+        )
+    ]
+
+    second_result = make_validation_result("PASSED")
+
+    validation.process_task.side_effect = [
+        first_result,
+        second_result,
+    ]
+
+    await agent.process_task(
+        "Create school management login."
+    )
+
+    assert product.process_task.await_count == 2
+
+    revision_call = (
+        product.process_task.call_args_list[1]
+    )
+
+    assert (
+        revision_call.kwargs["existing_requirements"]
+        == "Product requirements"
+    )
+
+    assert (
+        "Define admission requirements."
+        in revision_call.kwargs["revision_feedback"]
+    )
+
+def test_unknown_verdict_requires_human_review(
+    setup_orchestrator,
+):
+    agent, *_ = setup_orchestrator
+
+    assert (
+        agent._resolve_final_status("UNKNOWN")
+        == "NEEDS_HUMAN_REVIEW"
+    )
+
+@pytest.mark.asyncio
+async def test_passed_plan_still_requires_human_approval(
+    setup_orchestrator,
+):
+    agent, *_ = setup_orchestrator
+
+    result = await agent.process_task(
+        "Create school management login."
+    )
+
+    assert result["validation_status"] == "PASSED"
+    assert result["approval_required"] is True
+    assert result["coding_agent_enabled"] is False
+    assert result["execution_engine_enabled"] is False

@@ -356,3 +356,198 @@ def test_existing_database_migrates_without_losing_records(
     assert row["status"] == "APPROVED"
 
     assert row["expires_at"] == approved_at
+
+
+
+def test_reject_pending_approval(gate):
+
+    approval = gate.create_approval(
+        "Implement admin login API"
+    )
+
+    result = gate.reject(
+        approval["approval_id"],
+        rejected_by="test_admin",
+        reason="Security requirements are incomplete.",
+    )
+
+    assert result["status"] == "REJECTED"
+
+
+def test_rejected_approval_cannot_be_approved(gate):
+
+    approval = gate.create_approval(
+        "Implement admin login API"
+    )
+
+    gate.reject(
+        approval["approval_id"],
+        rejected_by="test_admin",
+        reason="Rejected by reviewer.",
+    )
+
+    with pytest.raises(
+        ApprovalError,
+        match="Approval not found or no longer pending",
+    ):
+
+        gate.approve(
+            approval["approval_id"],
+            approved_by="test_admin",
+        )
+
+
+def test_request_changes_on_pending_approval(gate):
+
+    approval = gate.create_approval(
+        "Implement admin login API"
+    )
+
+    result = gate.request_changes(
+        approval["approval_id"],
+        requested_by="test_admin",
+        feedback="Add refresh token validation.",
+    )
+
+    assert result["status"] == "CHANGES_REQUESTED"
+
+
+def test_changes_requested_approval_cannot_be_approved(gate):
+
+    approval = gate.create_approval(
+        "Implement admin login API"
+    )
+
+    gate.request_changes(
+        approval["approval_id"],
+        requested_by="test_admin",
+        feedback="Improve authorization checks.",
+    )
+
+    with pytest.raises(
+        ApprovalError,
+        match="Approval not found or no longer pending",
+    ):
+
+        gate.approve(
+            approval["approval_id"],
+            approved_by="test_admin",
+        )
+
+
+def test_rejection_requires_reason(gate):
+
+    approval = gate.create_approval(
+        "Implement admin login API"
+    )
+
+    with pytest.raises(
+        ApprovalError,
+        match="A rejection reason is required",
+    ):
+
+        gate.reject(
+            approval["approval_id"],
+            rejected_by="test_admin",
+            reason="   ",
+        )
+
+
+def test_change_request_requires_feedback(gate):
+
+    approval = gate.create_approval(
+        "Implement admin login API"
+    )
+
+    with pytest.raises(
+        ApprovalError,
+        match="Change request feedback is required",
+    ):
+
+        gate.request_changes(
+            approval["approval_id"],
+            requested_by="test_admin",
+            feedback="   ",
+        )
+
+
+def test_audit_history_records_approval_lifecycle(
+    gate,
+    approved_record,
+):
+
+    approval_id = approved_record["approval"]["approval_id"]
+
+    gate.consume_approval(
+        approval_id,
+        approved_record["plan"],
+    )
+
+    history = gate.get_audit_history(approval_id)
+
+    event_types = [
+        event["event_type"]
+        for event in history
+    ]
+
+    assert event_types == [
+        "CREATED",
+        "APPROVED",
+        "CONSUMED",
+    ]
+
+
+def test_audit_history_records_rejection(gate):
+
+    approval = gate.create_approval(
+        "Implement admin login API"
+    )
+
+    gate.reject(
+        approval["approval_id"],
+        rejected_by="test_admin",
+        reason="Missing security requirements.",
+    )
+
+    history = gate.get_audit_history(
+        approval["approval_id"]
+    )
+
+    assert history[-1]["event_type"] == "REJECTED"
+
+    assert history[-1]["actor"] == "test_admin"
+
+    assert history[-1]["details"] == (
+        "Missing security requirements."
+    )
+
+
+def test_audit_history_records_change_request(gate):
+
+    approval = gate.create_approval(
+        "Implement admin login API"
+    )
+
+    gate.request_changes(
+        approval["approval_id"],
+        requested_by="test_admin",
+        feedback="Add API authorization.",
+    )
+
+    history = gate.get_audit_history(
+        approval["approval_id"]
+    )
+
+    assert history[-1]["event_type"] == "CHANGES_REQUESTED"
+
+    assert history[-1]["details"] == "Add API authorization."
+
+
+def test_unknown_approval_audit_history_is_rejected(gate):
+
+    with pytest.raises(
+        ApprovalError,
+        match="Approval record does not exist",
+    ):
+
+        gate.get_audit_history("unknown-approval")
