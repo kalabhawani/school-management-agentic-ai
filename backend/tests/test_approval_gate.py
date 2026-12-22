@@ -5,6 +5,9 @@ import pytest
 
 from app.agents.approval_gate import ApprovalGate, ApprovalError
 
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+
 
 @pytest.fixture
 def gate(tmp_path):
@@ -551,3 +554,66 @@ def test_unknown_approval_audit_history_is_rejected(gate):
     ):
 
         gate.get_audit_history("unknown-approval")
+
+
+def test_concurrent_consumption_allows_exactly_one_consumer(
+    gate,
+    approved_record,
+):
+
+    approval_id = approved_record["approval"]["approval_id"]
+    plan = approved_record["plan"]
+
+    barrier = Barrier(2)
+
+    def consume():
+
+        barrier.wait()
+
+        try:
+            gate.consume_approval(
+                approval_id,
+                plan,
+            )
+            return "SUCCESS"
+
+        except ApprovalError:
+            return "REJECTED"
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+
+        futures = [
+            executor.submit(consume)
+            for _ in range(2)
+        ]
+
+        results = [
+            future.result(timeout=10)
+            for future in futures
+        ]
+
+    assert results.count("SUCCESS") == 1
+    assert results.count("REJECTED") == 1
+
+    history = gate.get_audit_history(approval_id)
+
+    consumed_events = [
+        event
+        for event in history
+        if event["event_type"] == "CONSUMED"
+    ]
+
+    assert len(consumed_events) == 1
+
+    with gate._connect() as connection:
+
+        row = connection.execute(
+            """
+            SELECT status
+            FROM implementation_approvals
+            WHERE approval_id = ?
+            """,
+            (approval_id,),
+        ).fetchone()
+
+    assert row["status"] == "CONSUMED"
