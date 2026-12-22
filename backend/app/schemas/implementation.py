@@ -1,8 +1,8 @@
-
 import hashlib
 import json
 import uuid
 
+from pathlib import PurePosixPath
 from typing import Literal
 
 from pydantic import (
@@ -12,6 +12,10 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+
+
+MAX_IMPLEMENTATION_FILES = 20
+MAX_FILE_CONTENT_BYTES = 1_000_000
 
 
 class ImplementationFile(BaseModel):
@@ -25,16 +29,15 @@ class ImplementationFile(BaseModel):
     @field_validator("path")
     @classmethod
     def validate_path(cls, value: str) -> str:
-        from pathlib import PurePosixPath
-
-        path = PurePosixPath(value)
-
         if (
             not value
+            or value != value.strip()
             or "\\" in value
             or "\x00" in value
         ):
             raise ValueError("Invalid file path")
+
+        path = PurePosixPath(value)
 
         if path.is_absolute():
             raise ValueError("Absolute paths are forbidden")
@@ -42,9 +45,15 @@ class ImplementationFile(BaseModel):
         if ".." in path.parts:
             raise ValueError("Path traversal is forbidden")
 
+        # PurePosixPath normalizes repeated separators and "." segments.
+        # Require the submitted value to already be canonical.
+        if path.as_posix() != value:
+            raise ValueError("Non-canonical file paths are forbidden")
+
         if (
             not path.parts
             or path.parts[0].casefold() != "frontend"
+            or len(path.parts) < 2
         ):
             raise ValueError("Frontend files only")
 
@@ -74,6 +83,26 @@ class ImplementationFile(BaseModel):
 
         return value
 
+    @field_validator("description")
+    @classmethod
+    def validate_description(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Description cannot be blank.")
+        return value
+
+    @field_validator("content")
+    @classmethod
+    def validate_content(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Content cannot be blank.")
+
+        if len(value.encode("utf-8")) > MAX_FILE_CONTENT_BYTES:
+            raise ValueError(
+                f"File content exceeds the {MAX_FILE_CONTENT_BYTES}-byte limit."
+            )
+
+        return value
+
     @property
     def content_sha256(self) -> str:
         return hashlib.sha256(
@@ -85,7 +114,8 @@ class ImplementationProposal(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     proposal_id: str = Field(
-        default_factory=lambda: str(uuid.uuid4())
+        default_factory=lambda: str(uuid.uuid4()),
+        min_length=1,
     )
 
     plan_approval_id: str = Field(min_length=1)
@@ -94,8 +124,15 @@ class ImplementationProposal(BaseModel):
 
     files: list[ImplementationFile] = Field(
         min_length=1,
-        max_length=20,
+        max_length=MAX_IMPLEMENTATION_FILES,
     )
+
+    @field_validator("proposal_id", "plan_approval_id", "summary")
+    @classmethod
+    def validate_non_empty_text(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Field cannot contain only whitespace.")
+        return value
 
     @model_validator(mode="after")
     def validate_unique_paths(self):

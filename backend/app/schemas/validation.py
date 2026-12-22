@@ -1,4 +1,3 @@
-
 from typing import Literal
 
 from pydantic import (
@@ -61,12 +60,10 @@ class ValidationIssue(BaseModel):
     @field_validator("issue", "required_change")
     @classmethod
     def validate_non_empty_text(cls, value: str) -> str:
-
         if not value.strip():
             raise ValueError(
                 "Issue and required_change cannot be blank."
             )
-
         return value
 
 
@@ -125,14 +122,11 @@ class ValidationResult(BaseModel):
         cls,
         values: list[str],
     ) -> list[str]:
-
         for value in values:
-
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(
                     "List entries must contain non-empty text."
                 )
-
         return values
 
     @field_validator("readiness_recommendation")
@@ -141,37 +135,14 @@ class ValidationResult(BaseModel):
         cls,
         value: str,
     ) -> str:
-
         if not value.strip():
             raise ValueError(
                 "Readiness recommendation cannot be blank."
             )
-
         return value
-
 
     @model_validator(mode="after")
     def validate_verdict_consistency(self):
-
-        high_priority_warnings = [
-            warning
-            for warning in self.warnings
-            if warning.priority == "HIGH"
-        ]
-
-        technical_issues = (
-            bool(self.critical_issues)
-            or bool(self.scope_violations)
-            or bool(self.missing_requirements)
-            or bool(self.unsupported_claims)
-            or bool(high_priority_warnings)
-        )
-
-        human_blockers = [
-            issue
-            for issue in self.critical_issues
-            if issue.responsible_agent == "Human"
-        ]
 
         # Every critical issue must have HIGH priority.
         if any(
@@ -181,6 +152,37 @@ class ValidationResult(BaseModel):
             raise ValueError(
                 "All critical issues must have HIGH priority."
             )
+
+        # Human-owned issues are decision blockers, not work
+        # that technical agents can resolve autonomously.
+        human_critical_issues = [
+            issue
+            for issue in self.critical_issues
+            if issue.responsible_agent == "Human"
+        ]
+
+        human_warnings = [
+            issue
+            for issue in self.warnings
+            if issue.responsible_agent == "Human"
+        ]
+
+        if human_warnings:
+            raise ValueError(
+                "Human-owned issues must be critical issues, "
+                "not warnings."
+            )
+
+        technical_issues = (
+            bool(self.critical_issues)
+            or bool(self.scope_violations)
+            or bool(self.missing_requirements)
+            or bool(self.unsupported_claims)
+            or any(
+                warning.priority == "HIGH"
+                for warning in self.warnings
+            )
+        )
 
         # PASSED
         if self.verdict == "PASSED":
@@ -212,16 +214,15 @@ class ValidationResult(BaseModel):
                     "one correctable technical issue."
                 )
 
-            if human_blockers:
+            if human_critical_issues:
                 raise ValueError(
-                    "NEEDS_REVISION cannot contain "
-                    "critical issues requiring human "
-                    "intervention. Use BLOCKED."
+                    "NEEDS_REVISION cannot contain critical "
+                    "issues requiring human intervention. Use BLOCKED."
                 )
 
         # BLOCKED
         elif self.verdict == "BLOCKED":
-            if not human_blockers:
+            if not human_critical_issues:
                 raise ValueError(
                     "BLOCKED requires at least one "
                     "critical issue assigned to Human."
@@ -238,7 +239,6 @@ class ValidationResult(BaseModel):
             for issue in self.warnings
         ]
 
-        # Detect duplicates within critical issues.
         if len(critical_issue_texts) != len(
             set(critical_issue_texts)
         ):
@@ -247,7 +247,6 @@ class ValidationResult(BaseModel):
                 "within critical_issues."
             )
 
-        # Detect duplicates within warnings.
         if len(warning_issue_texts) != len(
             set(warning_issue_texts)
         ):
@@ -256,7 +255,6 @@ class ValidationResult(BaseModel):
                 "within warnings."
             )
 
-        # Prevent the same issue appearing in both categories.
         duplicated_issues = (
             set(critical_issue_texts)
             & set(warning_issue_texts)
