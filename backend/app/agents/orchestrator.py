@@ -47,7 +47,10 @@ class OrchestratorAgent:
     # PRODUCT AGENT
     # ---------------------------------------------------------
 
-    async def run_product_agent(self, state: OrchestratorState):
+    async def run_product_agent(
+        self,
+        state: OrchestratorState,
+    ):
 
         product_requirements = await product_agent.process_task(
             state["task"]
@@ -61,7 +64,10 @@ class OrchestratorAgent:
     # FRONTEND AGENT
     # ---------------------------------------------------------
 
-    async def run_frontend_agent(self, state: OrchestratorState):
+    async def run_frontend_agent(
+        self,
+        state: OrchestratorState,
+    ):
 
         frontend_plan = await frontend_agent.process_task(
             task=state["task"],
@@ -76,7 +82,10 @@ class OrchestratorAgent:
     # BACKEND AGENT
     # ---------------------------------------------------------
 
-    async def run_backend_agent(self, state: OrchestratorState):
+    async def run_backend_agent(
+        self,
+        state: OrchestratorState,
+    ):
 
         backend_plan = await backend_agent.process_task(
             task=state["task"],
@@ -89,7 +98,7 @@ class OrchestratorAgent:
         }
 
     # ---------------------------------------------------------
-    # DETERMINISTIC VALIDATION
+    # DETERMINISTIC VALIDATION FINDINGS
     # ---------------------------------------------------------
 
     def _apply_deterministic_findings(
@@ -107,7 +116,7 @@ class OrchestratorAgent:
         )
 
         existing_issues = {
-            item.issue.strip().lower()
+            item.issue.strip().casefold()
             for item in critical_issues + warnings
         }
 
@@ -132,9 +141,12 @@ class OrchestratorAgent:
                 continue
 
             priority = match.group(1).upper()
-            responsible_agent = match.group(2).capitalize()
 
-            issue_key = finding.lower()
+            responsible_agent = (
+                match.group(2).capitalize()
+            )
+
+            issue_key = finding.casefold()
 
             if issue_key in existing_issues:
                 continue
@@ -151,6 +163,7 @@ class OrchestratorAgent:
 
             if priority == "HIGH":
                 critical_issues.append(issue)
+
             else:
                 warnings.append(issue)
 
@@ -164,14 +177,17 @@ class OrchestratorAgent:
         )
 
         has_high_priority_issue = any(
-            issue.priority == "HIGH"
-            for issue in critical_issues + warnings
+            issue.priority.upper() == "HIGH"
+            for issue in (
+                critical_issues + warnings
+            )
         )
 
         if (
             has_high_priority_issue
             and updated_result.verdict != "BLOCKED"
         ):
+
             updated_result = updated_result.model_copy(
                 update={
                     "verdict": "NEEDS_REVISION",
@@ -196,6 +212,17 @@ class OrchestratorAgent:
             backend_plan=state["backend_plan"],
         )
 
+        # Normalize deterministic findings.
+
+        deterministic_findings = [
+            finding.strip()
+            for finding in deterministic_findings
+            if isinstance(finding, str)
+            and finding.strip()
+        ]
+
+        # Run structured validation.
+
         validation_result = await validation_agent.process_task(
             task=state["task"],
             product_requirements=state["product_requirements"],
@@ -205,10 +232,14 @@ class OrchestratorAgent:
             revision_round=state.get("revision_count", 0),
         )
 
+        # Merge deterministic and AI validation results.
+
         validation_result = self._apply_deterministic_findings(
             validation_result=validation_result,
             deterministic_findings=deterministic_findings,
         )
+
+        # Generate structured validation report.
 
         validation_report = validation_result.model_dump_json(
             indent=2
@@ -240,27 +271,51 @@ class OrchestratorAgent:
 
         product_issues = []
 
+        seen_issues = set()
+
         all_issues = (
             validation_result.critical_issues
             + validation_result.warnings
         )
 
+        # Collect structured Product Agent issues.
+
         for issue in all_issues:
 
-            if issue.responsible_agent == "Product":
+            if (
+                issue.responsible_agent.strip().lower()
+                != "product"
+            ):
+                continue
 
-                product_issues.append(
-                    f"""
+            issue_key = issue.issue.strip().casefold()
+
+            if issue_key in seen_issues:
+                continue
+
+            seen_issues.add(issue_key)
+
+            product_issues.append(
+                f"""
 Priority: {issue.priority}
+
 Issue: {issue.issue}
+
 Required change: {issue.required_change}
 """
-                )
+            )
+
+        # Collect deterministic Product Agent findings.
 
         for finding in state.get(
             "deterministic_findings",
             [],
         ):
+
+            if not isinstance(finding, str):
+                continue
+
+            finding = finding.strip()
 
             match = re.match(
                 r"^(HIGH|MEDIUM|LOW):\s+Product\b",
@@ -268,8 +323,17 @@ Required change: {issue.required_change}
                 re.IGNORECASE,
             )
 
-            if match:
-                product_issues.append(finding)
+            if not match:
+                continue
+
+            issue_key = finding.casefold()
+
+            if issue_key in seen_issues:
+                continue
+
+            seen_issues.add(issue_key)
+
+            product_issues.append(finding)
 
         return "\n".join(product_issues)
 
@@ -286,12 +350,17 @@ Required change: {issue.required_change}
             state.get("revision_count", 0) + 1
         )
 
+        deterministic_findings = state.get(
+            "deterministic_findings",
+            [],
+        )
+
         feedback = f"""
 REVISION ROUND: {revision_count}
 
 DETERMINISTIC FINDINGS:
 
-{chr(10).join(state.get("deterministic_findings", []))}
+{chr(10).join(deterministic_findings)}
 
 STRUCTURED VALIDATION REPORT:
 
@@ -401,8 +470,12 @@ INSTRUCTIONS:
 
         validation_result = state["validation_result"]
 
+        # BLOCKED results cannot enter revision automatically.
+
         if validation_result.verdict == "BLOCKED":
             return "combine_results"
+
+        # Allow controlled revision rounds.
 
         if (
             state.get("revision_required", False)
@@ -411,7 +484,35 @@ INSTRUCTIONS:
         ):
             return "revise_plans"
 
+        # Includes exhausted revision rounds.
+
         return "combine_results"
+
+    # ---------------------------------------------------------
+    # FINAL STATUS RESOLUTION
+    # ---------------------------------------------------------
+
+    def _resolve_final_status(
+        self,
+        verdict: str,
+    ) -> str:
+
+        if verdict == "BLOCKED":
+            return "BLOCKED"
+
+        if verdict == "NEEDS_REVISION":
+            return "NEEDS_HUMAN_REVIEW"
+
+        if verdict == "PASS_WITH_OPEN_QUESTIONS":
+            return "PASS_WITH_OPEN_QUESTIONS"
+
+        if verdict in ("PASS", "PASSED"):
+            return "PASSED"
+
+        # Fail-safe: unknown verdicts must never
+        # accidentally become successful results.
+
+        return "NEEDS_HUMAN_REVIEW"
 
     # ---------------------------------------------------------
     # FINAL RESULT
@@ -426,25 +527,14 @@ INSTRUCTIONS:
 
         verdict = validation_result.verdict
 
-        if verdict == "BLOCKED":
-
-            final_status = "BLOCKED"
-
-        elif verdict == "NEEDS_REVISION":
-
-            final_status = "NEEDS_HUMAN_REVIEW"
-
-        elif verdict == "PASS_WITH_OPEN_QUESTIONS":
-
-            final_status = "PASS_WITH_OPEN_QUESTIONS"
-
-        else:
-
-            final_status = "PASSED"
+        final_status = self._resolve_final_status(
+            verdict
+        )
 
         plan = f"""
 =========================================================
 AGENTIC AI SCHOOL MANAGEMENT SYSTEM
+
 MASTER AGENT FINAL PLAN
 =========================================================
 
@@ -528,6 +618,8 @@ END OF MASTER AGENT PLAN
 
         workflow = StateGraph(OrchestratorState)
 
+        # Register agents.
+
         workflow.add_node(
             "product_agent",
             self.run_product_agent,
@@ -558,6 +650,8 @@ END OF MASTER AGENT PLAN
             self.combine_results,
         )
 
+        # Initial workflow.
+
         workflow.add_edge(
             START,
             "product_agent",
@@ -578,6 +672,8 @@ END OF MASTER AGENT PLAN
             "validation_agent",
         )
 
+        # Conditional validation routing.
+
         workflow.add_conditional_edges(
             "validation_agent",
             self.route_after_validation,
@@ -587,10 +683,14 @@ END OF MASTER AGENT PLAN
             },
         )
 
+        # Revalidate revised plans.
+
         workflow.add_edge(
             "revise_plans",
             "validation_agent",
         )
+
+        # Final workflow termination.
 
         workflow.add_edge(
             "combine_results",
@@ -608,10 +708,15 @@ END OF MASTER AGENT PLAN
         task: str,
     ):
 
+        if not isinstance(task, str) or not task.strip():
+            raise ValueError(
+                "Task must be a non-empty string."
+            )
+
         graph = self.build_graph()
 
         initial_state: OrchestratorState = {
-            "task": task,
+            "task": task.strip(),
             "revision_count": 0,
             "revision_required": False,
             "validation_completed": False,
@@ -619,25 +724,38 @@ END OF MASTER AGENT PLAN
 
         result = await graph.ainvoke(initial_state)
 
+        final_status = result["validation_status"]
+
+        human_review_required = (
+            final_status != "PASSED"
+        )
+
         return {
             "agent": "master_orchestrator",
             "mode": "planning_and_validation_only",
-            "task": task,
-            "status": result["validation_status"],
+
+            "task": task.strip(),
+
+            "status": final_status,
+
             "approval_required": True,
-            "human_review_required": True,
+            "human_review_required": human_review_required,
+
             "validation_completed": result[
                 "validation_completed"
             ],
-            "validation_status": result[
-                "validation_status"
-            ],
+
+            "validation_status": final_status,
+
             "revision_rounds": result.get(
                 "revision_count",
                 0,
             ),
+
             "plan": result["plan"],
+
             "validation": result["validation_report"],
+
             "coding_agent_enabled": False,
             "execution_engine_enabled": False,
         }
