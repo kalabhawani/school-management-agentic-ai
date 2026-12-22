@@ -1,6 +1,5 @@
 
 import re
-
 from typing import TypedDict
 
 from langgraph.graph import StateGraph, START, END
@@ -9,6 +8,7 @@ from app.agents.product_agent import product_agent
 from app.agents.frontend_agent import frontend_agent
 from app.agents.backend_agent import backend_agent
 from app.agents.validation_agent import validation_agent
+
 from app.agents.plan_checks import validate_plans
 
 from app.schemas.validation import (
@@ -30,213 +30,261 @@ class OrchestratorState(TypedDict, total=False):
 
     validation_result: ValidationResult
     validation_report: str
+
     deterministic_findings: list[str]
 
     revision_count: int
     revision_required: bool
     validation_completed: bool
-
     validation_status: str
+
     plan: str
 
 
 class OrchestratorAgent:
 
-    def __init__(self):
-
-        self.graph = self._build_graph()
-
-    # --------------------------------------------------
+    # ---------------------------------------------------------
     # PRODUCT AGENT
-    # --------------------------------------------------
+    # ---------------------------------------------------------
 
     async def run_product_agent(self, state: OrchestratorState):
 
-        result = await product_agent.process_task(
+        product_requirements = await product_agent.process_task(
             state["task"]
         )
 
         return {
-            "product_requirements": result
+            "product_requirements": product_requirements,
         }
 
-    # --------------------------------------------------
+    # ---------------------------------------------------------
     # FRONTEND AGENT
-    # --------------------------------------------------
+    # ---------------------------------------------------------
 
     async def run_frontend_agent(self, state: OrchestratorState):
 
-        result = await frontend_agent.process_task(
+        frontend_plan = await frontend_agent.process_task(
             task=state["task"],
             product_requirements=state["product_requirements"],
         )
 
         return {
-            "frontend_plan": result
+            "frontend_plan": frontend_plan,
         }
 
-    # --------------------------------------------------
+    # ---------------------------------------------------------
     # BACKEND AGENT
-    # --------------------------------------------------
+    # ---------------------------------------------------------
 
     async def run_backend_agent(self, state: OrchestratorState):
 
-        result = await backend_agent.process_task(
+        backend_plan = await backend_agent.process_task(
             task=state["task"],
             product_requirements=state["product_requirements"],
             frontend_plan=state["frontend_plan"],
         )
 
         return {
-            "backend_plan": result
+            "backend_plan": backend_plan,
         }
 
-    # --------------------------------------------------
-    # DETERMINISTIC FINDINGS
-    # --------------------------------------------------
+    # ---------------------------------------------------------
+    # DETERMINISTIC VALIDATION
+    # ---------------------------------------------------------
 
-    @staticmethod
     def _apply_deterministic_findings(
+        self,
         validation_result: ValidationResult,
-        findings: list[str],
+        deterministic_findings: list[str],
     ) -> ValidationResult:
 
-        result_data = validation_result.model_dump()
+        critical_issues = list(
+            validation_result.critical_issues
+        )
 
-        for finding in findings:
+        warnings = list(
+            validation_result.warnings
+        )
+
+        existing_issues = {
+            item.issue.strip().lower()
+            for item in critical_issues + warnings
+        }
+
+        for finding in deterministic_findings:
+
+            if not isinstance(finding, str):
+                continue
+
+            finding = finding.strip()
+
+            if not finding:
+                continue
 
             match = re.match(
-                r"^(HIGH|MEDIUM|LOW):\s+(Product|Frontend|Backend)\b",
-                finding.strip(),
+                r"^(HIGH|MEDIUM|LOW):\s+"
+                r"(Product|Frontend|Backend)\b",
+                finding,
                 re.IGNORECASE,
             )
 
             if not match:
-
-                raise ValueError(
-                    f"Unrecognized deterministic finding: {finding}"
-                )
+                continue
 
             priority = match.group(1).upper()
-
             responsible_agent = match.group(2).capitalize()
+
+            issue_key = finding.lower()
+
+            if issue_key in existing_issues:
+                continue
 
             issue = ValidationIssue(
                 issue=finding,
                 responsible_agent=responsible_agent,
                 required_change=(
-                    "Resolve this finding in the responsible agent's plan."
+                    "Review and resolve the deterministic "
+                    "validation finding."
                 ),
                 priority=priority,
             )
 
-            target = (
-                result_data["critical_issues"]
-                if priority == "HIGH"
-                else result_data["warnings"]
-            )
+            if priority == "HIGH":
+                critical_issues.append(issue)
+            else:
+                warnings.append(issue)
 
-            # Prevent duplicate findings.
+            existing_issues.add(issue_key)
 
-            if not any(
-                item["issue"] == finding
-                for item in target
-            ):
+        updated_result = validation_result.model_copy(
+            update={
+                "critical_issues": critical_issues,
+                "warnings": warnings,
+            }
+        )
 
-                target.append(issue.model_dump())
-
-        # Deterministic HIGH findings cannot be overridden
-        # by the LLM validation verdict.
-
-        has_high_findings = any(
-            finding.strip().upper().startswith("HIGH:")
-            for finding in findings
+        has_high_priority_issue = any(
+            issue.priority == "HIGH"
+            for issue in critical_issues + warnings
         )
 
         if (
-            has_high_findings
-            and result_data["verdict"] != "BLOCKED"
+            has_high_priority_issue
+            and updated_result.verdict != "BLOCKED"
         ):
+            updated_result = updated_result.model_copy(
+                update={
+                    "verdict": "NEEDS_REVISION",
+                }
+            )
 
-            result_data["verdict"] = "NEEDS_REVISION"
+        return updated_result
 
-        return ValidationResult.model_validate(result_data)
-
-    # --------------------------------------------------
+    # ---------------------------------------------------------
     # VALIDATION AGENT
-    # --------------------------------------------------
+    # ---------------------------------------------------------
 
-    async def run_validation_agent(self, state: OrchestratorState):
+    async def run_validation_agent(
+        self,
+        state: OrchestratorState,
+    ):
 
-        # Step 1: Run deterministic checks first.
-
-        findings = validate_plans(
+        deterministic_findings = validate_plans(
+            task=state["task"],
             product_requirements=state["product_requirements"],
             frontend_plan=state["frontend_plan"],
             backend_plan=state["backend_plan"],
         )
-
-        revision_round = state.get("revision_count", 0)
-
-        # Step 2: Run AI-based validation.
 
         validation_result = await validation_agent.process_task(
             task=state["task"],
             product_requirements=state["product_requirements"],
             frontend_plan=state["frontend_plan"],
             backend_plan=state["backend_plan"],
-            deterministic_findings=findings,
-            revision_round=revision_round,
+            deterministic_findings=deterministic_findings,
+            revision_round=state.get("revision_count", 0),
         )
-
-        # Step 3: Merge deterministic findings into
-        # the structured validation result.
 
         validation_result = self._apply_deterministic_findings(
             validation_result=validation_result,
-            findings=findings,
+            deterministic_findings=deterministic_findings,
         )
 
-        verdict = validation_result.verdict
+        validation_report = validation_result.model_dump_json(
+            indent=2
+        )
 
-        # Step 4: Determine whether revision is required.
-
-        # BLOCKED is terminal and must never enter
-        # the revision loop.
-
-        if verdict == "BLOCKED":
-
-            revision_required = False
-
-        else:
-
-            revision_required = (
-                verdict == "NEEDS_REVISION"
-            )
-
-        # Step 5: Return updated workflow state.
+        revision_required = (
+            validation_result.verdict == "NEEDS_REVISION"
+        )
 
         return {
             "validation_result": validation_result,
-
-            "validation_report": validation_result.model_dump_json(
-                indent=2
-            ),
-
-            "deterministic_findings": findings,
-
+            "validation_report": validation_report,
+            "deterministic_findings": deterministic_findings,
             "revision_required": revision_required,
-
             "validation_completed": True,
+            "validation_status": validation_result.verdict,
         }
 
-    # --------------------------------------------------
-    # REVISION AGENTS
-    # --------------------------------------------------
+    # ---------------------------------------------------------
+    # PRODUCT ISSUE DETECTION
+    # ---------------------------------------------------------
 
-    async def revise_plans(self, state: OrchestratorState):
+    def _get_product_revision_feedback(
+        self,
+        state: OrchestratorState,
+    ) -> str:
 
-        revision_count = state.get("revision_count", 0) + 1
+        validation_result = state["validation_result"]
+
+        product_issues = []
+
+        all_issues = (
+            validation_result.critical_issues
+            + validation_result.warnings
+        )
+
+        for issue in all_issues:
+
+            if issue.responsible_agent == "Product":
+
+                product_issues.append(
+                    f"""
+Priority: {issue.priority}
+Issue: {issue.issue}
+Required change: {issue.required_change}
+"""
+                )
+
+        for finding in state.get(
+            "deterministic_findings",
+            [],
+        ):
+
+            match = re.match(
+                r"^(HIGH|MEDIUM|LOW):\s+Product\b",
+                finding,
+                re.IGNORECASE,
+            )
+
+            if match:
+                product_issues.append(finding)
+
+        return "\n".join(product_issues)
+
+    # ---------------------------------------------------------
+    # PLAN REVISION
+    # ---------------------------------------------------------
+
+    async def revise_plans(
+        self,
+        state: OrchestratorState,
+    ):
+
+        revision_count = (
+            state.get("revision_count", 0) + 1
+        )
 
         feedback = f"""
 REVISION ROUND: {revision_count}
@@ -252,223 +300,233 @@ STRUCTURED VALIDATION REPORT:
 INSTRUCTIONS:
 
 1. Resolve all HIGH-priority issues.
-
 2. Resolve applicable MEDIUM-priority issues where possible.
-
 3. Do not change confirmed product decisions.
-
 4. Do not introduce deferred technologies or features.
-
 5. Maintain consistency between frontend and backend plans.
-
-6. This is a planning-only workflow.
-
-7. Do not create or execute source files.
-
-8. Do not authorize implementation.
+6. Preserve valid existing requirements and decisions.
+7. This is a planning-only workflow.
+8. Do not create or execute source files.
+9. Do not authorize implementation.
+10. Preserve all valid existing work.
 """
 
-        # Frontend revises its plan first.
+        # -----------------------------------------------------
+        # PRODUCT REVISION
+        # -----------------------------------------------------
+
+        revised_product_requirements = (
+            state["product_requirements"]
+        )
+
+        product_feedback = (
+            self._get_product_revision_feedback(state)
+        )
+
+        if product_feedback.strip():
+
+            product_revision_feedback = f"""
+PRODUCT AGENT REVISION REQUIRED
+
+REVISION ROUND: {revision_count}
+
+PRODUCT-SPECIFIC VALIDATION FEEDBACK:
+
+{product_feedback}
+
+INSTRUCTIONS:
+
+1. Address the Product Agent issues listed above.
+2. Preserve all valid existing requirements.
+3. Do not change confirmed product decisions.
+4. Do not introduce deferred technologies or features.
+5. Keep the requirements consistent with the original task.
+6. Do not create source code.
+7. This is a planning-only revision.
+"""
+
+            revised_product_requirements = (
+                await product_agent.process_task(
+                    task=state["task"],
+                    existing_requirements=(
+                        state["product_requirements"]
+                    ),
+                    revision_feedback=(
+                        product_revision_feedback
+                    ),
+                )
+            )
+
+        # -----------------------------------------------------
+        # FRONTEND REVISION
+        # -----------------------------------------------------
 
         frontend_revision = await frontend_agent.process_task(
             task=state["task"],
-            product_requirements=state["product_requirements"],
+            product_requirements=revised_product_requirements,
+            current_plan=state["frontend_plan"],
             revision_feedback=feedback,
         )
 
-        # Backend receives the revised frontend plan.
+        # -----------------------------------------------------
+        # BACKEND REVISION
+        # -----------------------------------------------------
 
         backend_revision = await backend_agent.process_task(
             task=state["task"],
-            product_requirements=state["product_requirements"],
+            product_requirements=revised_product_requirements,
             frontend_plan=frontend_revision,
+            current_plan=state["backend_plan"],
             revision_feedback=feedback,
         )
 
         return {
+            "product_requirements": (
+                revised_product_requirements
+            ),
             "frontend_plan": frontend_revision,
-
             "backend_plan": backend_revision,
-
             "revision_count": revision_count,
-
             "validation_completed": False,
         }
 
-    # --------------------------------------------------
+    # ---------------------------------------------------------
     # VALIDATION ROUTER
-    # --------------------------------------------------
+    # ---------------------------------------------------------
 
-    def route_after_validation(self, state: OrchestratorState):
+    def route_after_validation(
+        self,
+        state: OrchestratorState,
+    ) -> str:
 
         validation_result = state["validation_result"]
 
-        # BLOCKED means stop immediately.
-
         if validation_result.verdict == "BLOCKED":
-
             return "combine_results"
-
-        revision_count = state.get("revision_count", 0)
-
-        # Allow a maximum of two revision rounds.
 
         if (
             state.get("revision_required", False)
-            and revision_count < MAX_REVISION_ROUNDS
+            and state.get("revision_count", 0)
+            < MAX_REVISION_ROUNDS
         ):
-
             return "revise_plans"
 
         return "combine_results"
 
-    # --------------------------------------------------
-    # COMBINE FINAL RESULTS
-    # --------------------------------------------------
+    # ---------------------------------------------------------
+    # FINAL RESULT
+    # ---------------------------------------------------------
 
-    def combine_results(self, state: OrchestratorState):
+    async def combine_results(
+        self,
+        state: OrchestratorState,
+    ):
 
         validation_result = state["validation_result"]
 
         verdict = validation_result.verdict
 
-        revision_count = state.get("revision_count", 0)
-
-        # Determine final workflow status.
-
         if verdict == "BLOCKED":
 
-            validation_status = "BLOCKED"
+            final_status = "BLOCKED"
 
         elif verdict == "NEEDS_REVISION":
 
-            validation_status = "NEEDS_HUMAN_REVIEW"
+            final_status = "NEEDS_HUMAN_REVIEW"
 
         elif verdict == "PASS_WITH_OPEN_QUESTIONS":
 
-            validation_status = "PASS_WITH_OPEN_QUESTIONS"
+            final_status = "PASS_WITH_OPEN_QUESTIONS"
 
         else:
 
-            validation_status = "PASSED"
+            final_status = "PASSED"
 
-        findings_text = (
-            chr(10).join(
-                state.get("deterministic_findings", [])
-            )
-            or "No deterministic findings."
-        )
+        plan = f"""
+=========================================================
+AGENTIC AI SCHOOL MANAGEMENT SYSTEM
+MASTER AGENT FINAL PLAN
+=========================================================
 
-        final_plan = f"""
-SCHOOL MANAGEMENT SYSTEM
-
-MULTI-AGENT PLANNING AND VALIDATION REPORT
-
-==================================================
-ORIGINAL USER REQUEST
-==================================================
+TASK:
 
 {state["task"]}
 
-==================================================
-CONFIRMED PHASE 1 DECISIONS
-==================================================
 
-- Application role: SUPER_ADMIN only.
-- Redis: Deferred to a later phase.
-- Frontend: Next.js.
-- Backend: FastAPI.
-- Database: PostgreSQL.
-- Workflow: Planning and validation only.
-- Human approval: Required before implementation.
+FINAL STATUS:
 
-==================================================
-PRODUCT AGENT REQUIREMENTS
-==================================================
+{final_status}
+
+
+ARCHITECTURE DECISIONS:
+
+1. SUPER_ADMIN is the only confirmed initial admin role.
+2. Redis is deferred.
+3. Frontend: Next.js.
+4. Backend: Python / FastAPI.
+5. Database: PostgreSQL.
+6. Planning and validation only.
+7. Human approval is mandatory before implementation.
+
+
+PRODUCT REQUIREMENTS:
 
 {state["product_requirements"]}
 
-==================================================
-FRONTEND AGENT PLAN
-==================================================
+
+FRONTEND PLAN:
 
 {state["frontend_plan"]}
 
-==================================================
-BACKEND AGENT PLAN
-==================================================
+
+BACKEND PLAN:
 
 {state["backend_plan"]}
 
-==================================================
-DETERMINISTIC VALIDATION FINDINGS
-==================================================
 
-{findings_text}
+DETERMINISTIC VALIDATION FINDINGS:
 
-==================================================
-STRUCTURED VALIDATION RESULT
-==================================================
+{chr(10).join(state.get("deterministic_findings", []))}
 
-{validation_result.model_dump_json(indent=2)}
 
-==================================================
-REVISION SUMMARY
-==================================================
+STRUCTURED VALIDATION:
 
-Revision rounds completed: {revision_count}
+{state["validation_report"]}
 
-Maximum revision rounds: {MAX_REVISION_ROUNDS}
 
-Validator verdict: {verdict}
+REVISION ROUNDS:
 
-Final workflow status: {validation_status}
+{state.get("revision_count", 0)}
 
-==================================================
-EXECUTION STATUS
-==================================================
 
-Planning and validation only.
+EXECUTION POLICY:
 
-No source files were created or modified by these agents.
+- Coding Agent is not activated.
+- Execution Engine is not activated.
+- No source files are created or modified.
+- No shell commands are executed.
+- No deployment is performed.
+- Explicit human approval is required before implementation.
 
-No Coding Agent was executed.
 
-No Execution Engine was executed.
-
-Human approval is required before implementation.
-
-The validation report is AI-generated and must be reviewed
-by a human.
-
-Confirmed product decisions cannot be changed by agents.
-
-==================================================
-APPROVAL REQUIREMENT
-==================================================
-
-Implementation is not authorized automatically.
-
-A human must review and explicitly approve the plan
-before any implementation workflow is started.
-
+=========================================================
+END OF MASTER AGENT PLAN
+=========================================================
 """
 
         return {
-            "plan": final_plan,
-
-            "validation_status": validation_status,
+            "plan": plan,
+            "validation_status": final_status,
+            "validation_completed": True,
         }
 
-    # --------------------------------------------------
+    # ---------------------------------------------------------
     # LANGGRAPH WORKFLOW
-    # --------------------------------------------------
+    # ---------------------------------------------------------
 
-    def _build_graph(self):
+    def build_graph(self):
 
         workflow = StateGraph(OrchestratorState)
-
-        # Register agents.
 
         workflow.add_node(
             "product_agent",
@@ -500,8 +558,6 @@ before any implementation workflow is started.
             self.combine_results,
         )
 
-        # Initial workflow.
-
         workflow.add_edge(
             START,
             "product_agent",
@@ -522,26 +578,19 @@ before any implementation workflow is started.
             "validation_agent",
         )
 
-        # Conditional validation routing.
-
         workflow.add_conditional_edges(
             "validation_agent",
             self.route_after_validation,
             {
                 "revise_plans": "revise_plans",
-
                 "combine_results": "combine_results",
             },
         )
-
-        # Revalidate after revision.
 
         workflow.add_edge(
             "revise_plans",
             "validation_agent",
         )
-
-        # Finish workflow.
 
         workflow.add_edge(
             "combine_results",
@@ -550,59 +599,48 @@ before any implementation workflow is started.
 
         return workflow.compile()
 
-    # --------------------------------------------------
-    # PUBLIC ENTRY POINT
-    # --------------------------------------------------
+    # ---------------------------------------------------------
+    # PUBLIC TASK ENTRY POINT
+    # ---------------------------------------------------------
 
-    async def process_task(self, task: str):
+    async def process_task(
+        self,
+        task: str,
+    ):
 
-        initial_state = {
+        graph = self.build_graph()
+
+        initial_state: OrchestratorState = {
             "task": task,
-
             "revision_count": 0,
-
             "revision_required": False,
-
             "validation_completed": False,
         }
 
-        result = await self.graph.ainvoke(
-            initial_state
-        )
+        result = await graph.ainvoke(initial_state)
 
         return {
-            "agent": "orchestrator",
-
+            "agent": "master_orchestrator",
             "mode": "planning_and_validation_only",
-
             "task": task,
-
+            "status": result["validation_status"],
             "approval_required": True,
-
             "human_review_required": True,
-
-            "validation_completed": result.get(
-                "validation_completed",
-                False,
-            ),
-
-            "validation_status": result["validation_status"],
-
+            "validation_completed": result[
+                "validation_completed"
+            ],
+            "validation_status": result[
+                "validation_status"
+            ],
             "revision_rounds": result.get(
                 "revision_count",
                 0,
             ),
-
             "plan": result["plan"],
-
-            "validation": result["validation_result"].model_dump(),
-
+            "validation": result["validation_report"],
             "coding_agent_enabled": False,
+            "execution_engine_enabled": False,
         }
 
-
-# --------------------------------------------------
-# ORCHESTRATOR INSTANCE
-# --------------------------------------------------
 
 orchestrator_agent = OrchestratorAgent()
