@@ -1,3 +1,4 @@
+
 import uuid
 
 import jwt
@@ -9,6 +10,7 @@ from fastapi import (
     Response,
     status,
 )
+from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -39,15 +41,13 @@ router = APIRouter(
     tags=["Authentication"],
 )
 
-bearer_scheme = HTTPBearer(
-    auto_error=False
-)
+bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def set_refresh_cookie(
     response: Response,
     token: str,
-):
+) -> None:
     response.set_cookie(
         key="refresh_token",
         value=token,
@@ -59,7 +59,7 @@ def set_refresh_cookie(
     )
 
 
-def clear_refresh_cookie(response: Response):
+def clear_refresh_cookie(response: Response) -> None:
     response.delete_cookie(
         key="refresh_token",
         path="/api/auth",
@@ -74,10 +74,10 @@ def get_current_user(
         bearer_scheme
     ),
     db: Session = Depends(get_db),
-):
+) -> User:
     if not credentials:
         raise HTTPException(
-            status_code=401,
+            status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Authentication required",
             headers={"WWW-Authenticate": "Bearer"},
         )
@@ -94,23 +94,25 @@ def get_current_user(
 
         if payload.get("type") != "access":
             raise HTTPException(
-                status_code=401,
+                status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid access token",
             )
 
         user_id = uuid.UUID(payload["sub"])
 
-    except (jwt.InvalidTokenError, ValueError, TypeError, KeyError):
+    except (
+        jwt.InvalidTokenError,
+        ValueError,
+        TypeError,
+        KeyError,
+    ):
         raise HTTPException(
-            status_code=401,
+            status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired access token",
             headers={"WWW-Authenticate": "Bearer"},
-        )
+        ) from None
 
-    try:
-        user = db.get(User, user_id)
-    except (ValueError, TypeError):
-        user = None
+    user = db.get(User, user_id)
 
     if (
         not user
@@ -118,7 +120,7 @@ def get_current_user(
         or user.role != "SUPER_ADMIN"
     ):
         raise HTTPException(
-            status_code=401,
+            status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User is inactive or unauthorized",
         )
 
@@ -133,7 +135,7 @@ def login(
     data: LoginRequest,
     response: Response,
     db: Session = Depends(get_db),
-):
+) -> LoginResponse:
     try:
         user = authenticate_user(
             db,
@@ -157,7 +159,7 @@ def login(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
-        )
+        ) from None
 
 
 @router.post(
@@ -168,10 +170,10 @@ def refresh(
     response: Response,
     refresh_token: str | None = Cookie(default=None),
     db: Session = Depends(get_db),
-):
+) -> RefreshResponse | JSONResponse:
     if not refresh_token:
         raise HTTPException(
-            status_code=401,
+            status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Refresh token is missing",
         )
 
@@ -188,12 +190,14 @@ def refresh(
         )
 
     except AuthenticationError as error:
-        clear_refresh_cookie(response)
-
-        raise HTTPException(
-            status_code=401,
-            detail=str(error),
+        error_response = JSONResponse(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            content={"detail": str(error)},
         )
+
+        clear_refresh_cookie(error_response)
+
+        return error_response
 
 
 @router.post("/logout")
@@ -201,14 +205,14 @@ def logout(
     response: Response,
     refresh_token: str | None = Cookie(default=None),
     db: Session = Depends(get_db),
-):
+) -> dict[str, str]:
     if refresh_token:
         revoke_refresh_token(db, refresh_token)
 
     clear_refresh_cookie(response)
 
     return {
-        "message": "Successfully logged out"
+        "message": "Successfully logged out",
     }
 
 
@@ -218,6 +222,5 @@ def logout(
 )
 def get_me(
     current_user: User = Depends(get_current_user),
-):
+) -> User:
     return current_user
-
