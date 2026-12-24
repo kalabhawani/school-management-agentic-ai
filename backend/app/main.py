@@ -3,8 +3,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.admin_courses import router as admin_courses_router
+from app.api.admin_faculty import router as admin_faculty_router
+from app.api.admin_faculty_profiles import (
+    router as admin_faculty_profiles_router,
+)
 from app.api.agent import router as agent_router
 from app.api.auth import router as auth_router
+from app.api.faculty_auth import router as faculty_auth_router
+from app.api.faculty_profile import router as faculty_profile_router
+from app.api.reviewer_auth import router as reviewer_auth_router
 from app.api.student_auth import router as student_auth_router
 from app.api.student_courses import router as student_courses_router
 from app.config import APP_NAME
@@ -34,6 +41,11 @@ app.include_router(auth_router)
 app.include_router(admin_courses_router)
 app.include_router(student_auth_router)
 app.include_router(student_courses_router)
+app.include_router(faculty_auth_router)
+app.include_router(admin_faculty_router)
+app.include_router(faculty_profile_router)
+app.include_router(reviewer_auth_router)
+app.include_router(admin_faculty_profiles_router)
 
 
 @app.get("/")

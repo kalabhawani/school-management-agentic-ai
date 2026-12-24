@@ -98,6 +98,13 @@ def get_current_user(
                 detail="Invalid access token",
             )
 
+        # Prevent reviewer tokens from accessing existing admin APIs.
+        if payload.get("auth_context") == "reviewer":
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Reviewer token cannot be used for admin authentication",
+            )
+
         user_id = uuid.UUID(payload["sub"])
 
     except (

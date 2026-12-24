@@ -1,6 +1,7 @@
 
 import uuid
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import (
     Boolean,
@@ -12,9 +13,12 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.connection import Base
+
+if TYPE_CHECKING:
+    from app.database.models.faculty_profile import FacultyProfile
 
 
 class User(Base):
@@ -71,4 +75,11 @@ class User(Base):
             text("lower(email)"),
             unique=True,
         ),
+    )
+    
+    faculty_profile: Mapped["FacultyProfile | None"] = relationship(
+        "FacultyProfile",
+        back_populates="user",
+        uselist=False,
+        foreign_keys="FacultyProfile.user_id",
     )
