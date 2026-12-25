@@ -12,6 +12,7 @@ class CourseMaterialResponse(BaseModel):
 
     id: UUID
     course_id: UUID
+    batch_id: UUID | None
     faculty_id: UUID
     title: str
     description: str | None

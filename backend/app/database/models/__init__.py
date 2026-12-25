@@ -1,4 +1,8 @@
 
+from app.database.models.batch_purchase import (
+    BatchPurchase,
+    BatchPurchaseStatus,
+)
 from app.database.models.course import Course
 from app.database.models.course_batch import (
     CourseBatch,
@@ -21,6 +25,8 @@ from app.database.models.student_refresh_token import (
 from app.database.models.user import User
 
 __all__ = [
+    "BatchPurchase",
+    "BatchPurchaseStatus",
     "Course",
     "CourseBatch",
     "CourseBatchStatus",

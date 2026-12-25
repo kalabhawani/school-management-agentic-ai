@@ -119,9 +119,18 @@ class CourseMaterial(Base):
         server_default=func.now(),
         onupdate=func.now(),
     )
+    
+    batch_id: Mapped[uuid.UUID | None] = mapped_column(
+            UUID(as_uuid=True),
+            ForeignKey("course_batches.id", ondelete="CASCADE"),
+            nullable=True,
+    )
 
     __table_args__ = (
         Index("ix_course_materials_course_id", "course_id"),
         Index("ix_course_materials_faculty_id", "faculty_id"),
         Index("ix_course_materials_status", "status"),
+        Index("ix_course_materials_batch_id", "batch_id"),
     )
+    
+    
