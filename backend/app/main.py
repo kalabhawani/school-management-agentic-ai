@@ -1,8 +1,9 @@
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.api import faculty_batches
+from app.api import faculty_batches, faculty_materials
 from app.api.admin_course_faculty import (
     router as admin_course_faculty_router,
 )
@@ -33,7 +34,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
-       "http://localhost:3000",
+        "http://localhost:3000",
         "http://localhost:8081",
         "http://127.0.0.1:8081",
         "http://10.67.144.10:8081",
@@ -56,7 +57,7 @@ app.include_router(admin_faculty_profiles_router)
 app.include_router(admin_course_faculty_router)
 app.include_router(faculty_batches.router)
 app.include_router(faculty_courses_router)
-
+app.include_router(faculty_materials.router)
 
 
 @app.get("/")
@@ -113,4 +114,3 @@ async def database_health():
             "status": "disconnected",
             "error": str(error),
         }
-
