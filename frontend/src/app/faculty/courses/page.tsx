@@ -44,37 +44,8 @@ export default function FacultyCoursesPage() {
   }, []);
 
   useEffect(() => {
-    let active = true;
-
-    async function initialize() {
-      try {
-        const result = await getMyAssignedCourses();
-
-        if (active) {
-          setCourses(result);
-          setError("");
-        }
-      } catch (err) {
-        if (active) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : "Unable to load your assigned courses."
-          );
-        }
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
-      }
-    }
-
-    void initialize();
-
-    return () => {
-      active = false;
-    };
-  }, []);
+    void loadCourses();
+  }, [loadCourses]);
 
   if (loading) {
     return (
@@ -89,7 +60,6 @@ export default function FacultyCoursesPage() {
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-8 md:px-8">
       <div className="mx-auto max-w-6xl space-y-8">
-
         <header className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <Link
@@ -104,8 +74,7 @@ export default function FacultyCoursesPage() {
             </h1>
 
             <p className="mt-1 text-sm text-slate-500">
-              View the courses assigned to you by Training Academy
-              administration.
+              View your assigned courses and manage their batches.
             </p>
           </div>
 
@@ -206,12 +175,18 @@ export default function FacultyCoursesPage() {
                       {course.status}
                     </span>
                   </div>
+
+                  <Link
+                    href={`/faculty/courses/${course.id}/batches`}
+                    className="block w-full rounded-lg bg-blue-600 px-4 py-3 text-center text-sm font-semibold text-white transition hover:bg-blue-700"
+                  >
+                    Manage Batches
+                  </Link>
                 </div>
               </article>
             ))}
           </section>
         )}
-
       </div>
     </main>
   );

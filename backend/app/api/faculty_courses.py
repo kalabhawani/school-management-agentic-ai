@@ -7,7 +7,6 @@ from app.database.models import User
 from app.schemas.course import CourseResponse
 from app.services import faculty_course_service
 
-
 router = APIRouter(
     prefix="/api/faculty/courses",
     tags=["Faculty Courses"],

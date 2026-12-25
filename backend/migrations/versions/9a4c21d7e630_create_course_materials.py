@@ -27,7 +27,7 @@ course_material_status = sa.Enum(
 
 
 def upgrade() -> None:
-    bind = op.get_bind()
+   
 
 
     op.create_table(

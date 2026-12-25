@@ -127,4 +127,3 @@ def unassign_faculty(
             detail="Faculty assignment not found",
         )
 
-    return None

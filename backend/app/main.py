@@ -14,6 +14,9 @@ from app.api.admin_faculty_profiles import (
 from app.api.agent import router as agent_router
 from app.api.auth import router as auth_router
 from app.api.faculty_auth import router as faculty_auth_router
+from app.api.faculty_courses import (
+    router as faculty_courses_router,
+)
 from app.api.faculty_profile import router as faculty_profile_router
 from app.api.reviewer_auth import router as reviewer_auth_router
 from app.api.student_auth import router as student_auth_router
@@ -21,9 +24,6 @@ from app.api.student_courses import router as student_courses_router
 from app.config import APP_NAME
 from app.database.connection import check_database_connection
 from app.llm.ollama_client import ollama_client
-from app.api.faculty_courses import (
-    router as faculty_courses_router,
-)
 
 app = FastAPI(
     title=APP_NAME,

@@ -1,5 +1,12 @@
 
 from app.database.models.course import Course
+from app.database.models.course_batch import (
+    CourseBatch,
+    CourseBatchStatus,
+)
+from app.database.models.course_faculty_assignment import (
+    CourseFacultyAssignment,
+)
 from app.database.models.course_material import (
     CourseMaterial,
     CourseMaterialStatus,
@@ -11,17 +18,13 @@ from app.database.models.student import Student
 from app.database.models.student_refresh_token import (
     StudentRefreshToken,
 )
-from app.database.models.course_faculty_assignment import (
-    CourseFacultyAssignment,
-)
-from app.database.models.course_batch import (
-    CourseBatch,
-    CourseBatchStatus,
-)
 from app.database.models.user import User
 
 __all__ = [
     "Course",
+    "CourseBatch",
+    "CourseBatchStatus",
+    "CourseFacultyAssignment",
     "CourseMaterial",
     "CourseMaterialStatus",
     "Enrollment",
@@ -30,7 +33,4 @@ __all__ = [
     "Student",
     "StudentRefreshToken",
     "User",
-    "CourseFacultyAssignment",
-    "CourseBatch",
-    "CourseBatchStatus",
 ]
