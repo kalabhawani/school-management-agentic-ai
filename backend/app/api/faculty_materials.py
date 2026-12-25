@@ -71,7 +71,7 @@ async def upload_batch_material(
 
     if len(content) > COURSE_MATERIAL_MAX_FILE_SIZE:
         raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
             detail="Uploaded file exceeds the maximum size",
         )
 
