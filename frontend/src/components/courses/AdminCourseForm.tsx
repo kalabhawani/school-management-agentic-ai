@@ -73,17 +73,17 @@ export default function AdminCourseForm({
     >
       <div>
         <h2 className="text-xl font-bold text-slate-900">
-          {course ? "Edit Course" : "Create New Course"}
+          {course ? "Edit Course" : "Create New Exam"}
         </h2>
 
         <p className="mt-1 text-sm text-slate-500">
-          Add course information for Training Academy students.
+          Add course information for Career Luv students.
         </p>
       </div>
 
       <div>
         <label className="mb-2 block text-sm font-medium text-slate-700">
-          Course Title
+          Exam Title
         </label>
 
         <input
@@ -112,12 +112,26 @@ export default function AdminCourseForm({
           }
           className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm outline-none focus:border-blue-500"
         >
-          <option value="">Select category</option>
-          <option value="RAS Exam">RAS Exam</option>
-          <option value="UPSC Exam">UPSC Exam</option>
-          <option value="Bank Exam">Bank Exam</option>
-          <option value="SSC Exam">SSC Exam</option>
-          <option value="Other">Other</option>
+        <option value="">Select category</option>
+        <option value="RAS Exam">RAS Exam</option>
+        <option value="UPSC Exam">UPSC Exam</option>
+        <option value="Bank Exam">Bank Exam</option>
+        <option value="SSC Exam">SSC Exam</option>
+        <option value="Lab Attendant">Lab Attendant</option>
+        <option value="Rajasthan Foundation">Rajasthan Foundation</option>
+        <option value="Rajasthan Police Exams">Rajasthan Police Exams</option>
+        <option value="Clerk/LDC">Clerk/LDC</option>
+        <option value="CET">CET</option>
+        <option value="Commerce">Commerce</option>
+        <option value="Computer">Computer</option>
+        <option value="Patwar & VDO">Patwar & VDO</option>
+        <option value="Lab Assistant">Lab Assistant</option>
+        <option value="Other Rajasthan Exams">Other Rajasthan Exams</option>
+        <option value="4th Grade & Driver">4th Grade & Driver</option>
+        <option value="Current Affairs">Current Affairs</option>
+        <option value="Judiciary">Judiciary</option>
+        <option value="Safai Karamchari">Safai Karamchari</option>
+        <option value="Other">Other</option>
         </select>
       </div>
 

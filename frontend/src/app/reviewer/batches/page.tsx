@@ -78,7 +78,7 @@ export default function ReviewerBatchesPage() {
       <header className="flex flex-wrap items-center justify-between gap-4 bg-white px-8 py-5 shadow-sm">
         <div>
           <h1 className="text-xl font-bold text-slate-900">
-            Training Academy
+            Career Luv
           </h1>
 
           <p className="text-sm text-slate-500">
@@ -115,7 +115,7 @@ export default function ReviewerBatchesPage() {
       <section className="mx-auto max-w-7xl space-y-6 p-8">
         <div className="rounded-xl bg-white p-6 shadow-sm">
           <h2 className="text-2xl font-bold text-slate-900">
-            Batch Reviews
+            Course Reviews
           </h2>
 
           <p className="mt-2 text-sm text-slate-600">

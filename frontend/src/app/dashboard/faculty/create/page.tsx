@@ -72,7 +72,7 @@ export default function CreateFacultyAccountPage() {
       <header className="flex items-center justify-between bg-white px-8 py-5 shadow-sm">
         <div>
           <h1 className="text-xl font-bold text-slate-900">
-            Training Academy
+            Career Luv
           </h1>
 
           <p className="text-sm text-slate-500">

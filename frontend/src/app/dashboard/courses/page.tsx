@@ -181,11 +181,11 @@ export default function AdminCoursesPage() {
             </Link>
 
             <h1 className="mt-3 text-2xl font-bold text-slate-900">
-              Course Management
+              Exam Management
             </h1>
 
             <p className="mt-1 text-sm text-slate-500">
-              Create and manage Training Academy courses.
+              Create and manage Career Luv courses.
             </p>
           </div>
 
@@ -229,7 +229,7 @@ export default function AdminCoursesPage() {
           <div className="space-y-5">
             <div>
               <h2 className="text-xl font-bold text-slate-900">
-                Existing Courses
+                Existing Exams
               </h2>
               <p className="mt-1 text-sm text-slate-500">
                 Manage your draft and published courses.

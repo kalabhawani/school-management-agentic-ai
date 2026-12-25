@@ -382,7 +382,7 @@ export default function FacultyCourseBatchesPage({
             </Link>
 
             <h1 className="mt-3 text-2xl font-bold text-slate-900">
-              Manage Batches
+              Manage Courses
             </h1>
 
             <p className="mt-1 text-sm text-slate-500">
@@ -399,7 +399,7 @@ export default function FacultyCourseBatchesPage({
               disabled={showForm}
               className="rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              + Add New Batch
+              + Add New Course
             </button>
           )}
         </header>
@@ -606,7 +606,7 @@ export default function FacultyCourseBatchesPage({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-xl font-bold text-slate-900">
-                  Your Batches
+                  Your Courses
                 </h2>
 
                 <p className="mt-1 text-sm text-slate-500">
@@ -746,7 +746,7 @@ export default function FacultyCourseBatchesPage({
                               disabled={showForm || saving || submittingId !== null}
                               className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50"
                             >
-                              Edit Batch
+                              Edit Course
                             </button>
 
                             <button
@@ -776,7 +776,7 @@ export default function FacultyCourseBatchesPage({
 
                         {batch.status === "APPROVED" && (
                           <p className="text-sm font-medium text-green-700">
-                            This batch has been approved.
+                            This course has been approved.
                           </p>
                         )}
                       </div>

@@ -104,11 +104,11 @@ export default function FacultyDashboardPage() {
   }
 
   const summaryCards = [
-    { label: "Assigned Courses", value: courses.length },
-    { label: "Total Batches", value: counts.total },
+    { label: "Assigned Exams", value: courses.length },
+    { label: "Total Courses", value: counts.total },
     { label: "Draft Batches", value: counts.draft },
     { label: "Pending Approval", value: counts.pending },
-    { label: "Approved Batches", value: counts.approved },
+    { label: "Approved Courses", value: counts.approved },
     { label: "Needs Attention", value: counts.attention },
   ];
 
@@ -265,7 +265,7 @@ export default function FacultyDashboardPage() {
                       href={`/faculty/courses/${course.id}/batches`}
                       className="mt-5 block rounded-lg bg-blue-600 px-4 py-3 text-center text-sm font-semibold text-white hover:bg-blue-700"
                     >
-                      Manage Batches
+                      Manage Courses
                     </Link>
                   </article>
                 );
@@ -277,7 +277,7 @@ export default function FacultyDashboardPage() {
         {batches.length > 0 && (
           <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <h2 className="text-lg font-bold text-slate-900">
-              Batch Status Overview
+              Courses Status Overview
             </h2>
             <div className="mt-4 flex flex-wrap gap-2">
               {(Object.keys(statusLabels) as CourseBatchStatus[]).map(

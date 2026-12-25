@@ -121,7 +121,7 @@ useEffect(() => {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold text-gray-900">
-            Pending batches
+            Pending courses
           </h2>
           <p className="mt-1 text-sm text-gray-600">
             Review batches submitted by approved faculty.

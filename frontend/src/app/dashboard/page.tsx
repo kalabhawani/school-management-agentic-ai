@@ -81,7 +81,7 @@ export default function DashboardPage() {
       <header className="flex items-center justify-between bg-white px-8 py-5 shadow-sm">
         <div>
           <h1 className="text-xl font-bold text-slate-900">
-            Training Academy
+            Career Luv
           </h1>
 
           <p className="text-sm text-slate-500">
@@ -156,7 +156,7 @@ export default function DashboardPage() {
 
           <div className="mb-6 rounded-xl border border-purple-200 bg-purple-50 p-6">
             <h3 className="text-lg font-semibold text-slate-900">
-              Course Management
+              Exam Management
             </h3>
 
             <p className="mt-2 text-sm text-slate-600">
@@ -168,7 +168,7 @@ export default function DashboardPage() {
               href="/dashboard/courses"
               className="mt-5 inline-block rounded-lg bg-purple-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-purple-700"
             >
-              Manage Courses
+              Manage Exams
             </Link>
           </div>
 

@@ -10,7 +10,7 @@ export default function ReviewerFacultyPage() {
       <header className="flex flex-wrap items-center justify-between gap-4 bg-white px-8 py-5 shadow-sm">
         <div>
           <h1 className="text-xl font-bold text-slate-900">
-            Training Academy
+            Career Luv
           </h1>
 
           <p className="text-sm text-slate-500">

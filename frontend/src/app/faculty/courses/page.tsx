@@ -196,7 +196,7 @@ export default function FacultyCoursesPage() {
             </Link>
 
             <h1 className="mt-3 text-2xl font-bold text-slate-900">
-              My Assigned Courses
+              My Assigned Exams
             </h1>
 
             <p className="mt-1 text-sm text-slate-500">
@@ -437,7 +437,7 @@ export default function FacultyCoursesPage() {
                           href={`/faculty/courses/${course.id}/batches`}
                           className="block w-full rounded-lg bg-blue-600 px-4 py-3 text-center text-sm font-semibold text-white transition hover:bg-blue-700"
                         >
-                          Manage Batches
+                          Manage Courses
                         </Link>
                       </div>
                     </article>
@@ -452,7 +452,7 @@ export default function FacultyCoursesPage() {
         {!batchError && batches.length > 0 && (
           <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <h2 className="text-lg font-bold text-slate-900">
-              Batch Status Overview
+              Courses Status Overview
             </h2>
 
             <p className="mt-1 text-sm text-slate-500">
