@@ -25,6 +25,9 @@ from app.api.student_courses import router as student_courses_router
 from app.config import APP_NAME
 from app.database.connection import check_database_connection
 from app.llm.ollama_client import ollama_client
+from app.api.admin_batches import (
+    router as admin_batches_router,
+)
 
 app = FastAPI(
     title=APP_NAME,
@@ -58,6 +61,7 @@ app.include_router(admin_course_faculty_router)
 app.include_router(faculty_batches.router)
 app.include_router(faculty_courses_router)
 app.include_router(faculty_materials.router)
+app.include_router(admin_batches_router)
 
 
 @app.get("/")
