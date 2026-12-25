@@ -29,7 +29,7 @@ export default function FacultyLoginPage() {
         password,
       });
 
-      router.replace("/faculty/profile");
+      router.replace("/faculty/dashboard");
     } catch (err) {
       setError(
         err instanceof Error
@@ -44,7 +44,6 @@ export default function FacultyLoginPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-gray-50 px-4 py-12">
       <div className="w-full max-w-md rounded-xl bg-white p-8 shadow-lg">
-
         <div className="mb-8 text-center">
           <h1 className="text-2xl font-bold text-gray-900">
             Faculty Login
@@ -56,7 +55,6 @@ export default function FacultyLoginPage() {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5">
-
           <div>
             <label
               htmlFor="email"
@@ -117,7 +115,6 @@ export default function FacultyLoginPage() {
           >
             {loading ? "Signing in..." : "Sign In"}
           </button>
-
         </form>
       </div>
     </main>

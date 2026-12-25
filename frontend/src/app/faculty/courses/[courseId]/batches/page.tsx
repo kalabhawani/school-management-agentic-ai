@@ -113,58 +113,114 @@ export default function FacultyCourseBatchesPage({
   const [form, setForm] = useState<BatchFormData>(INITIAL_FORM);
 
 
-const loadData = useCallback(async () => {
-  setLoading(true);
-  setError("");
-
-  try {
-    // Load assigned courses independently.
-    const assignedCourses = await getMyAssignedCourses();
-
-    const selectedCourse =
-      assignedCourses.find((item) => item.id === courseId) ?? null;
-
-    setCourse(selectedCourse);
-
-    if (!selectedCourse) {
-      setBatches([]);
-      setError(
-        "This course is not available in your assigned courses. Please contact the administrator."
-      );
-      return;
-    }
-
-    // Load batches separately so a batch API failure
-    // does not incorrectly make the course unavailable.
+  const loadData = useCallback(async () => {
     try {
-      const courseBatches = await getFacultyBatches(courseId);
-      setBatches(courseBatches);
-    } catch (batchError) {
+      // Load assigned courses independently.
+      const assignedCourses = await getMyAssignedCourses();
+
+      const selectedCourse =
+        assignedCourses.find((item) => item.id === courseId) ?? null;
+
+      setCourse(selectedCourse);
+
+      if (!selectedCourse) {
+        setBatches([]);
+        setError(
+          "This course is not available in your assigned courses. Please contact the administrator."
+        );
+        return;
+      }
+
+      // Load batches separately so a batch API failure
+      // does not incorrectly make the course unavailable.
+      try {
+        const courseBatches = await getFacultyBatches(courseId);
+        setBatches(courseBatches);
+        setError("");
+      } catch (batchError) {
+        setBatches([]);
+        setError(
+          batchError instanceof Error
+            ? `Unable to load batches: ${batchError.message}`
+            : "Unable to load batches. Please try again."
+        );
+      }
+    } catch (err) {
+      setCourse(null);
       setBatches([]);
+
       setError(
-        batchError instanceof Error
-          ? `Unable to load batches: ${batchError.message}`
-          : "Unable to load batches. Please try again."
+        err instanceof Error
+          ? err.message
+          : "Unable to load your assigned courses."
       );
+    } finally {
+      setLoading(false);
     }
-  } catch (err) {
-    setCourse(null);
-    setBatches([]);
-
-    setError(
-      err instanceof Error
-        ? err.message
-        : "Unable to load your assigned courses."
-    );
-  } finally {
-    setLoading(false);
-  }
-}, [courseId]);
-
+  }, [courseId]);
 
   useEffect(() => {
-    void loadData();
-  }, [loadData]);
+    let cancelled = false;
+
+    async function fetchData() {
+      try {
+        const assignedCourses = await getMyAssignedCourses();
+
+        if (cancelled) return;
+
+        const selectedCourse =
+          assignedCourses.find((item) => item.id === courseId) ?? null;
+
+        setCourse(selectedCourse);
+
+        if (!selectedCourse) {
+          setBatches([]);
+          setError(
+            "This course is not available in your assigned courses. Please contact the administrator."
+          );
+          return;
+        }
+
+        try {
+          const courseBatches = await getFacultyBatches(courseId);
+
+          if (cancelled) return;
+
+          setBatches(courseBatches);
+          setError("");
+        } catch (batchError) {
+          if (cancelled) return;
+
+          setBatches([]);
+          setError(
+            batchError instanceof Error
+              ? `Unable to load batches: ${batchError.message}`
+              : "Unable to load batches. Please try again."
+          );
+        }
+      } catch (err) {
+        if (cancelled) return;
+
+        setCourse(null);
+        setBatches([]);
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Unable to load your assigned courses."
+        );
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void fetchData();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [courseId]);
 
   function openCreateForm() {
     setEditingBatch(null);

@@ -8,10 +8,14 @@ import type {
 } from "@/types/course-batch";
 
 export async function getFacultyBatches(
-  courseId: string
+  courseId?: string
 ): Promise<CourseBatch[]> {
+  const query = courseId
+    ? `?course_id=${encodeURIComponent(courseId)}`
+    : "";
+
   return facultyApiRequest<CourseBatch[]>(
-    `/api/faculty/batches?course_id=${encodeURIComponent(courseId)}`
+    `/api/faculty/batches${query}`
   );
 }
 
