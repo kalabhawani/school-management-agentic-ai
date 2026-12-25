@@ -2,6 +2,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.api import faculty_batches
+from app.api.admin_course_faculty import (
+    router as admin_course_faculty_router,
+)
 from app.api.admin_courses import router as admin_courses_router
 from app.api.admin_faculty import router as admin_faculty_router
 from app.api.admin_faculty_profiles import (
@@ -17,6 +21,9 @@ from app.api.student_courses import router as student_courses_router
 from app.config import APP_NAME
 from app.database.connection import check_database_connection
 from app.llm.ollama_client import ollama_client
+from app.api.faculty_courses import (
+    router as faculty_courses_router,
+)
 
 app = FastAPI(
     title=APP_NAME,
@@ -46,6 +53,10 @@ app.include_router(admin_faculty_router)
 app.include_router(faculty_profile_router)
 app.include_router(reviewer_auth_router)
 app.include_router(admin_faculty_profiles_router)
+app.include_router(admin_course_faculty_router)
+app.include_router(faculty_batches.router)
+app.include_router(faculty_courses_router)
+
 
 
 @app.get("/")

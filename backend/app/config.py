@@ -8,6 +8,19 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 load_dotenv(PROJECT_ROOT / ".env")
 
+
+COURSE_MATERIAL_STORAGE_DIR = Path(
+    os.getenv(
+        "COURSE_MATERIAL_STORAGE_DIR",
+        str(PROJECT_ROOT / "private_uploads" / "course_materials"),
+    )
+).resolve()
+
+COURSE_MATERIAL_MAX_FILE_SIZE = int(
+    os.getenv("COURSE_MATERIAL_MAX_FILE_SIZE", str(100 * 1024 * 1024))
+)
+
+
 APP_NAME = os.getenv(
     "APP_NAME",
     "School Management Agentic AI",

@@ -1,6 +1,6 @@
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.core.security import hash_password
 from app.database.models import User
@@ -41,3 +41,12 @@ def create_faculty(
         ) from error
 
     return faculty
+
+def list_faculty_accounts(db: Session) -> list[User]:
+    return (
+        db.query(User)
+        .options(joinedload(User.faculty_profile))
+        .filter(User.role == "FACULTY")
+        .order_by(User.created_at.desc())
+        .all()
+    )

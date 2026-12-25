@@ -1,0 +1,205 @@
+
+"use client";
+
+import { useState } from "react";
+
+import type {
+  Course,
+  CourseCreate,
+} from "@/types/course";
+
+interface Props {
+  course?: Course | null;
+  submitting: boolean;
+  onSubmit: (data: CourseCreate) => Promise<void>;
+  onCancel?: () => void;
+}
+
+const initialForm: CourseCreate = {
+  title: "",
+  description: "",
+  category: "",
+  price: "0.00",
+  thumbnail_url: null,
+};
+
+export default function AdminCourseForm({
+  course,
+  submitting,
+  onSubmit,
+  onCancel,
+}: Props) {
+  const [form, setForm] = useState<CourseCreate>(() =>
+    course
+      ? {
+          title: course.title,
+          description: course.description,
+          category: course.category,
+          price: String(course.price),
+          thumbnail_url: course.thumbnail_url,
+        }
+      : initialForm
+  );
+
+  function updateField(
+    field: keyof CourseCreate,
+    value: string
+  ) {
+    setForm((current) => ({
+      ...current,
+      [field]:
+        field === "thumbnail_url" ? value || null : value,
+    }));
+  }
+
+  async function handleSubmit(
+    event: React.FormEvent<HTMLFormElement>
+  ) {
+    event.preventDefault();
+
+    await onSubmit({
+      ...form,
+      title: form.title.trim(),
+      description: form.description.trim(),
+      category: form.category.trim(),
+      price: form.price.trim(),
+    });
+  }
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className="space-y-5 rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
+    >
+      <div>
+        <h2 className="text-xl font-bold text-slate-900">
+          {course ? "Edit Course" : "Create New Course"}
+        </h2>
+
+        <p className="mt-1 text-sm text-slate-500">
+          Add course information for Training Academy students.
+        </p>
+      </div>
+
+      <div>
+        <label className="mb-2 block text-sm font-medium text-slate-700">
+          Course Title
+        </label>
+
+        <input
+          required
+          minLength={3}
+          maxLength={200}
+          value={form.title}
+          onChange={(event) =>
+            updateField("title", event.target.value)
+          }
+          placeholder="e.g. RAS Foundation Course"
+          className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none focus:border-blue-500"
+        />
+      </div>
+
+      <div>
+        <label className="mb-2 block text-sm font-medium text-slate-700">
+          Category
+        </label>
+
+        <select
+          required
+          value={form.category}
+          onChange={(event) =>
+            updateField("category", event.target.value)
+          }
+          className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm outline-none focus:border-blue-500"
+        >
+          <option value="">Select category</option>
+          <option value="RAS Exam">RAS Exam</option>
+          <option value="UPSC Exam">UPSC Exam</option>
+          <option value="Bank Exam">Bank Exam</option>
+          <option value="SSC Exam">SSC Exam</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+
+      <div>
+        <label className="mb-2 block text-sm font-medium text-slate-700">
+          Description
+        </label>
+
+        <textarea
+          required
+          rows={5}
+          value={form.description}
+          onChange={(event) =>
+            updateField("description", event.target.value)
+          }
+          placeholder="Describe the course..."
+          className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none focus:border-blue-500"
+        />
+      </div>
+
+      <div>
+        <label className="mb-2 block text-sm font-medium text-slate-700">
+          Course Price (₹)
+        </label>
+
+        <input
+          type="number"
+          required
+          min="0"
+          step="0.01"
+          value={form.price}
+          onChange={(event) =>
+            updateField("price", event.target.value)
+          }
+          className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none focus:border-blue-500"
+        />
+
+        <p className="mt-1 text-xs text-slate-500">
+          Enter 0 for a free course.
+        </p>
+      </div>
+
+      <div>
+        <label className="mb-2 block text-sm font-medium text-slate-700">
+          Thumbnail URL (Optional)
+        </label>
+
+        <input
+          type="url"
+          value={form.thumbnail_url ?? ""}
+          onChange={(event) =>
+            updateField("thumbnail_url", event.target.value)
+          }
+          placeholder="https://example.com/course-image.jpg"
+          className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none focus:border-blue-500"
+        />
+      </div>
+
+      <div className="flex flex-wrap gap-3">
+        <button
+          type="submit"
+          disabled={submitting}
+          className="rounded-lg bg-blue-600 px-6 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+        >
+          {submitting
+            ? "Saving..."
+            : course
+              ? "Update Course"
+              : "Create Course"}
+        </button>
+
+        {course && onCancel && (
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={submitting}
+            className="rounded-lg border border-slate-300 px-6 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            Cancel
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}

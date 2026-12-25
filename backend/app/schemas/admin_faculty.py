@@ -1,6 +1,10 @@
+from datetime import datetime
+from uuid import UUID
+
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.auth import UserResponse
+from app.schemas.faculty_profile import FacultyProfileResponse
 
 
 class FacultyCreate(BaseModel):
@@ -15,3 +19,25 @@ class FacultyCreate(BaseModel):
 
 class FacultyCreateResponse(UserResponse):
     pass
+
+
+class FacultyDirectoryItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    faculty_id: UUID
+    faculty_email: str
+    account_created_at: datetime
+    account_is_active: bool
+    profile_status: str
+    profile: FacultyProfileResponse | None = None
+
+
+class FacultyDirectoryResponse(BaseModel):
+    total_faculty: int
+    not_submitted: int
+    draft: int
+    pending: int
+    approved: int
+    changes_requested: int
+    rejected: int
+    items: list[FacultyDirectoryItem]

@@ -1,28 +1,138 @@
+
 const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL ||
-  "http://localhost:8000";
+  process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
 
-let accessToken: string | null = null;
+type AuthContext = "admin" | "reviewer" | "faculty";
 
-let refreshPromise: Promise<boolean> | null = null;
+let adminAccessToken: string | null = null;
+let reviewerAccessToken: string | null = null;
+let facultyAccessToken: string | null = null;
 
-export function setAccessToken(token: string | null) {
-  accessToken = token;
+let adminRefreshPromise: Promise<boolean> | null = null;
+let reviewerRefreshPromise: Promise<boolean> | null = null;
+let facultyRefreshPromise: Promise<boolean> | null = null;
+
+export function setAccessToken(token: string | null): void {
+  adminAccessToken = token;
 }
 
-export function getAccessToken() {
-  return accessToken;
+export function getAccessToken(): string | null {
+  return adminAccessToken;
 }
 
-async function refreshAccessToken(): Promise<boolean> {
-  if (refreshPromise) {
-    return refreshPromise;
+export function setReviewerAccessToken(token: string | null): void {
+  reviewerAccessToken = token;
+}
+
+export function getReviewerAccessToken(): string | null {
+  return reviewerAccessToken;
+}
+
+export function setFacultyAccessToken(token: string | null): void {
+  facultyAccessToken = token;
+}
+
+export function getFacultyAccessToken(): string | null {
+  return facultyAccessToken;
+}
+
+function getToken(context: AuthContext): string | null {
+  switch (context) {
+    case "admin":
+      return adminAccessToken;
+    case "reviewer":
+      return reviewerAccessToken;
+    case "faculty":
+      return facultyAccessToken;
+  }
+}
+
+function setToken(
+  context: AuthContext,
+  token: string | null
+): void {
+  switch (context) {
+    case "admin":
+      adminAccessToken = token;
+      break;
+    case "reviewer":
+      reviewerAccessToken = token;
+      break;
+    case "faculty":
+      facultyAccessToken = token;
+      break;
+  }
+}
+
+function getRefreshPromise(
+  context: AuthContext
+): Promise<boolean> | null {
+  switch (context) {
+    case "admin":
+      return adminRefreshPromise;
+    case "reviewer":
+      return reviewerRefreshPromise;
+    case "faculty":
+      return facultyRefreshPromise;
+  }
+}
+
+function setRefreshPromise(
+  context: AuthContext,
+  promise: Promise<boolean> | null
+): void {
+  switch (context) {
+    case "admin":
+      adminRefreshPromise = promise;
+      break;
+    case "reviewer":
+      reviewerRefreshPromise = promise;
+      break;
+    case "faculty":
+      facultyRefreshPromise = promise;
+      break;
+  }
+}
+
+function getAuthPrefix(context: AuthContext): string {
+  switch (context) {
+    case "admin":
+      return "/api/auth";
+    case "reviewer":
+      return "/api/reviewer/auth";
+    case "faculty":
+      return "/api/faculty/auth";
+  }
+}
+
+function isAuthEndpoint(
+  path: string,
+  context: AuthContext
+): boolean {
+  const prefix = getAuthPrefix(context);
+
+  return [
+    `${prefix}/login`,
+    `${prefix}/refresh`,
+    `${prefix}/logout`,
+  ].includes(path);
+}
+
+async function refreshAccessToken(
+  context: AuthContext
+): Promise<boolean> {
+  const currentPromise = getRefreshPromise(context);
+
+  if (currentPromise) {
+    return currentPromise;
   }
 
-  refreshPromise = (async () => {
+  const refreshPromise = (async () => {
+    const refreshPath = `${getAuthPrefix(context)}/refresh`;
+
     try {
       const response = await fetch(
-        `${API_BASE_URL}/api/auth/refresh`,
+        `${API_BASE_URL}${refreshPath}`,
         {
           method: "POST",
           credentials: "include",
@@ -30,49 +140,48 @@ async function refreshAccessToken(): Promise<boolean> {
       );
 
       if (!response.ok) {
-        accessToken = null;
+        setToken(context, null);
         return false;
       }
 
-      const data = await response.json();
+      const data: { access_token: string } =
+        await response.json();
 
-      accessToken = data.access_token;
-
+      setToken(context, data.access_token);
       return true;
     } catch {
-      accessToken = null;
+      setToken(context, null);
       return false;
     }
   })();
 
+  setRefreshPromise(context, refreshPromise);
+
   try {
     return await refreshPromise;
   } finally {
-    refreshPromise = null;
+    setRefreshPromise(context, null);
   }
 }
 
-export async function apiRequest<T>(
+async function executeApiRequest<T>(
   path: string,
-  options: RequestInit = {}
+  options: RequestInit,
+  context: AuthContext
 ): Promise<T> {
-  const isAuthEndpoint =
-    path === "/api/auth/login" ||
-    path === "/api/auth/refresh" ||
-    path === "/api/auth/logout";
+  const authEndpoint = isAuthEndpoint(path, context);
 
-  const executeRequest = () => {
+  const executeRequest = (): Promise<Response> => {
     const headers = new Headers(options.headers);
 
     if (options.body && !headers.has("Content-Type")) {
       headers.set("Content-Type", "application/json");
     }
 
-    if (accessToken && !isAuthEndpoint) {
-      headers.set(
-        "Authorization",
-        `Bearer ${accessToken}`
-      );
+    const token = getToken(context);
+
+    if (token && !authEndpoint) {
+      headers.set("Authorization", `Bearer ${token}`);
     }
 
     return fetch(`${API_BASE_URL}${path}`, {
@@ -84,8 +193,8 @@ export async function apiRequest<T>(
 
   let response = await executeRequest();
 
-  if (response.status === 401 && !isAuthEndpoint) {
-    const refreshed = await refreshAccessToken();
+  if (response.status === 401 && !authEndpoint) {
+    const refreshed = await refreshAccessToken(context);
 
     if (refreshed) {
       response = await executeRequest();
@@ -100,5 +209,30 @@ export async function apiRequest<T>(
     );
   }
 
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
   return response.json() as Promise<T>;
+}
+
+export function apiRequest<T>(
+  path: string,
+  options: RequestInit = {}
+): Promise<T> {
+  return executeApiRequest<T>(path, options, "admin");
+}
+
+export function reviewerApiRequest<T>(
+  path: string,
+  options: RequestInit = {}
+): Promise<T> {
+  return executeApiRequest<T>(path, options, "reviewer");
+}
+
+export function facultyApiRequest<T>(
+  path: string,
+  options: RequestInit = {}
+): Promise<T> {
+  return executeApiRequest<T>(path, options, "faculty");
 }

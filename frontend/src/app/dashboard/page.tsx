@@ -1,7 +1,9 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 import {
   getCurrentUser,
@@ -15,6 +17,7 @@ export default function DashboardPage() {
 
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -27,7 +30,9 @@ export default function DashboardPage() {
           setUser(currentUser);
         }
       } catch {
-        router.replace("/");
+        if (mounted) {
+          router.replace("/");
+        }
       } finally {
         if (mounted) {
           setLoading(false);
@@ -43,8 +48,18 @@ export default function DashboardPage() {
   }, [router]);
 
   async function handleLogout() {
-    await logout();
-    router.replace("/");
+    if (isLoggingOut) return;
+
+    setIsLoggingOut(true);
+
+    try {
+      await logout();
+      router.replace("/");
+    } catch (error) {
+      console.error("Logout failed:", error);
+
+      setIsLoggingOut(false);
+    }
   }
 
   if (loading) {
@@ -63,12 +78,10 @@ export default function DashboardPage() {
 
   return (
     <main className="min-h-screen bg-slate-100">
-
       <header className="flex items-center justify-between bg-white px-8 py-5 shadow-sm">
-
         <div>
           <h1 className="text-xl font-bold text-slate-900">
-            School Management System
+            Training Academy
           </h1>
 
           <p className="text-sm text-slate-500">
@@ -77,18 +90,17 @@ export default function DashboardPage() {
         </div>
 
         <button
+          type="button"
           onClick={handleLogout}
-          className="rounded-lg bg-red-600 px-5 py-2 text-sm font-medium text-white hover:bg-red-700"
+          disabled={isLoggingOut}
+          className="rounded-lg bg-red-600 px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          Logout
+          {isLoggingOut ? "Logging out..." : "Logout"}
         </button>
-
       </header>
 
-      <section className="p-8">
-
+      <section className="space-y-8 p-8">
         <div className="rounded-xl bg-white p-8 shadow-sm">
-
           <h2 className="text-2xl font-bold text-slate-900">
             Welcome, Super Admin!
           </h2>
@@ -98,7 +110,6 @@ export default function DashboardPage() {
           </p>
 
           <div className="mt-8 grid gap-4 md:grid-cols-3">
-
             <div className="rounded-lg bg-blue-50 p-5">
               <p className="text-sm text-slate-500">
                 Logged-in User
@@ -128,13 +139,95 @@ export default function DashboardPage() {
                 {user.is_active ? "Active" : "Inactive"}
               </p>
             </div>
-
           </div>
-
         </div>
 
-      </section>
+        <div className="rounded-xl bg-white p-8 shadow-sm">
+          <div className="mb-6">
+            <h2 className="text-xl font-bold text-slate-900">
+              Faculty Management
+            </h2>
 
+            <p className="mt-2 text-sm text-slate-500">
+              Create faculty accounts, review applications,
+              and manage faculty approvals.
+            </p>
+          </div>
+
+          <div className="mb-6 rounded-xl border border-purple-200 bg-purple-50 p-6">
+            <h3 className="text-lg font-semibold text-slate-900">
+              Course Management
+            </h3>
+
+            <p className="mt-2 text-sm text-slate-600">
+              Create courses, manage course details, and publish
+              courses for students.
+            </p>
+
+            <Link
+              href="/dashboard/courses"
+              className="mt-5 inline-block rounded-lg bg-purple-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-purple-700"
+            >
+              Manage Courses
+            </Link>
+          </div>
+
+          <div className="grid gap-5 md:grid-cols-3">
+            <div className="rounded-xl border border-green-200 bg-green-50 p-6">
+              <h3 className="text-lg font-semibold text-slate-900">
+                Create Faculty Account
+              </h3>
+
+              <p className="mt-2 text-sm text-slate-600">
+                Create faculty login credentials using their
+                email and an initial password.
+              </p>
+
+              <Link
+                href="/dashboard/faculty/create"
+                className="mt-5 inline-block rounded-lg bg-green-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-green-700"
+              >
+                Create Faculty
+              </Link>
+            </div>
+
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-6">
+              <h3 className="text-lg font-semibold text-slate-900">
+                Faculty Review
+              </h3>
+
+              <p className="mt-2 text-sm text-slate-600">
+                View submitted faculty profiles and approve
+                or reject applications.
+              </p>
+
+              <Link
+                href="/reviewer/faculty"
+                className="mt-5 inline-block rounded-lg bg-amber-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-amber-700"
+              >
+                Open Faculty Reviews
+              </Link>
+            </div>
+
+            <div className="rounded-xl border border-blue-200 bg-blue-50 p-6">
+              <h3 className="text-lg font-semibold text-slate-900">
+                Reviewer Dashboard
+              </h3>
+
+              <p className="mt-2 text-sm text-slate-600">
+                Access the separate faculty reviewer dashboard.
+              </p>
+
+              <Link
+                href="/reviewer/dashboard"
+                className="mt-5 inline-block rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700"
+              >
+                Open Reviewer Dashboard
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
     </main>
   );
 }

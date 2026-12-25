@@ -67,3 +67,30 @@ def get_current_faculty(
         raise unauthorized
 
     return faculty
+
+def get_approved_faculty(
+    faculty: User = Depends(get_current_faculty),
+    db: Session = Depends(get_db),
+) -> User:
+    from app.database.models import FacultyProfile
+
+    profile = (
+        db.query(FacultyProfile)
+        .filter(FacultyProfile.user_id == faculty.id)
+        .first()
+    )
+
+    profile_status = (
+        getattr(profile.status, "value", profile.status)
+        if profile is not None
+        else None
+    )
+
+    if profile_status != "APPROVED":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Your faculty profile must be approved "
+            "before managing batches",
+        )
+
+    return faculty
