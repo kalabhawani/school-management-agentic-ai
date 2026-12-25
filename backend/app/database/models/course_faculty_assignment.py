@@ -1,4 +1,3 @@
-
 import uuid
 from datetime import datetime
 
@@ -17,25 +16,21 @@ class CourseFacultyAssignment(Base):
         primary_key=True,
         default=uuid.uuid4,
     )
-
     course_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
-        ForeignKey("courses.id", ondelete="CASCADE"),
+        ForeignKey("exams.id", ondelete="CASCADE"),
         nullable=False,
     )
-
     faculty_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("users.id", ondelete="RESTRICT"),
         nullable=False,
     )
-
     assigned_by: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("users.id", ondelete="RESTRICT"),
         nullable=False,
     )
-
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
@@ -48,12 +43,6 @@ class CourseFacultyAssignment(Base):
             "faculty_id",
             name="uq_course_faculty_assignment",
         ),
-        Index(
-            "ix_course_faculty_assignments_course_id",
-            "course_id",
-        ),
-        Index(
-            "ix_course_faculty_assignments_faculty_id",
-            "faculty_id",
-        ),
+        Index("ix_course_faculty_assignments_course_id", "course_id"),
+        Index("ix_course_faculty_assignments_faculty_id", "faculty_id"),
     )

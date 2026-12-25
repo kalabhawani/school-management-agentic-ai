@@ -1,4 +1,3 @@
-
 import enum
 import uuid
 from datetime import datetime
@@ -34,50 +33,25 @@ class CourseMaterial(Base):
         primary_key=True,
         default=uuid.uuid4,
     )
-
+    # Parent exam catalogue relation.
     course_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
-        ForeignKey("courses.id", ondelete="CASCADE"),
+        ForeignKey("exams.id", ondelete="CASCADE"),
         nullable=False,
     )
-
     faculty_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("users.id", ondelete="RESTRICT"),
         nullable=False,
     )
-
-    title: Mapped[str] = mapped_column(
-        String(200),
-        nullable=False,
-    )
-
-    description: Mapped[str | None] = mapped_column(
-        Text,
-        nullable=True,
-    )
-
-    original_filename: Mapped[str] = mapped_column(
-        String(255),
-        nullable=False,
-    )
-
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    original_filename: Mapped[str] = mapped_column(String(255), nullable=False)
     storage_key: Mapped[str] = mapped_column(
-        String(500),
-        nullable=False,
-        unique=True,
+        String(500), nullable=False, unique=True
     )
-
-    content_type: Mapped[str] = mapped_column(
-        String(150),
-        nullable=False,
-    )
-
-    file_size: Mapped[int] = mapped_column(
-        BigInteger,
-        nullable=False,
-    )
-
+    content_type: Mapped[str] = mapped_column(String(150), nullable=False)
+    file_size: Mapped[int] = mapped_column(BigInteger, nullable=False)
     status: Mapped[CourseMaterialStatus] = mapped_column(
         Enum(
             CourseMaterialStatus,
@@ -90,40 +64,32 @@ class CourseMaterial(Base):
         default=CourseMaterialStatus.PENDING,
         server_default=CourseMaterialStatus.PENDING.value,
     )
-
     reviewed_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("users.id", ondelete="SET NULL"),
         nullable=True,
     )
-
     reviewed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
         nullable=True,
     )
-
-    review_comment: Mapped[str | None] = mapped_column(
-        Text,
-        nullable=True,
-    )
-
+    review_comment: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
         server_default=func.now(),
     )
-
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
         server_default=func.now(),
         onupdate=func.now(),
     )
-    
+    # Optional relation to a faculty-created course.
     batch_id: Mapped[uuid.UUID | None] = mapped_column(
-            UUID(as_uuid=True),
-            ForeignKey("course_batches.id", ondelete="CASCADE"),
-            nullable=True,
+        UUID(as_uuid=True),
+        ForeignKey("courses.id", ondelete="CASCADE"),
+        nullable=True,
     )
 
     __table_args__ = (
@@ -132,5 +98,3 @@ class CourseMaterial(Base):
         Index("ix_course_materials_status", "status"),
         Index("ix_course_materials_batch_id", "batch_id"),
     )
-    
-    
