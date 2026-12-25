@@ -19,7 +19,7 @@ export default function StudentHomeScreen() {
     >
       <View style={styles.header}>
         <View>
-          <Text style={styles.brand}>ANUSHKA ACADEMY</Text>
+          <Text style={styles.brand}>Career Luv</Text>
           <Text style={styles.subtitle}>Your learning journey starts here</Text>
         </View>
 
@@ -73,7 +73,7 @@ export default function StudentHomeScreen() {
 
       <View style={styles.footer}>
         <Text style={styles.footerText}>
-          Anushka Academy
+          Career Luv
         </Text>
         <Text style={styles.footerSubtext}>
           Learn Today. Lead Tomorrow.

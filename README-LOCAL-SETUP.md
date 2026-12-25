@@ -1,4 +1,4 @@
-# Anushka Academy terminology refactor — database patch
+# Career Luv terminology refactor — database patch
 
 ## What this package changes
 

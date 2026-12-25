@@ -95,7 +95,7 @@ export default function CourseDetailsScreen() {
           <Text style={styles.backButton}>← Back to Courses</Text>
         </TouchableOpacity>
 
-        <Text style={styles.brand}>ANUSHKA ACADEMY</Text>
+        <Text style={styles.brand}>Career Luv</Text>
       </View>
 
       {course.thumbnail_url ? (

@@ -62,7 +62,7 @@ export default function LoginScreen() {
             <Text style={styles.logoText}>A</Text>
           </View>
 
-          <Text style={styles.brandName}>ANUSHKA ACADEMY</Text>
+          <Text style={styles.brandName}>Career Luv</Text>
           <Text style={styles.tagline}>
             Learn. Grow. Achieve.
           </Text>

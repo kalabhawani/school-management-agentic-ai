@@ -14,7 +14,7 @@ export default function MyLearningScreen() {
           <Text style={styles.backButton}>← Back</Text>
         </TouchableOpacity>
 
-        <Text style={styles.brand}>ANUSHKA ACADEMY</Text>
+        <Text style={styles.brand}>Career Luv</Text>
       </View>
 
       <View style={styles.content}>
