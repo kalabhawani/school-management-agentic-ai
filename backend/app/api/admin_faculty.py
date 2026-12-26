@@ -152,7 +152,7 @@ def get_faculty_courses(
     response_model=FacultyCreateResponse,
 )
 def deactivate_faculty(
-    faculty_id: __import__("uuid").UUID,
+    faculty_id: UUID,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
