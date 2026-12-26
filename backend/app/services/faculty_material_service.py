@@ -6,8 +6,12 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from app.config import (
-    COURSE_MATERIAL_MAX_FILE_SIZE,
+    COURSE_MATERIAL_MAX_FILES_PER_COURSE,
+    COURSE_MATERIAL_MAX_PDFS_PER_COURSE,
+    COURSE_MATERIAL_MAX_VIDEOS_PER_COURSE,
+    COURSE_MATERIAL_PDF_MAX_FILE_SIZE,
     COURSE_MATERIAL_STORAGE_DIR,
+    COURSE_MATERIAL_VIDEO_MAX_FILE_SIZE,
 )
 from app.database.models import (
     CourseBatch,
@@ -101,6 +105,47 @@ def upload_batch_material(
 
     safe_filename = _sanitize_filename(filename)
     extension = Path(safe_filename).suffix.lower()
+
+    file_limit = (
+        COURSE_MATERIAL_PDF_MAX_FILE_SIZE
+        if extension == ".pdf"
+        else COURSE_MATERIAL_VIDEO_MAX_FILE_SIZE
+    )
+    file_type_label = "PDF" if extension == ".pdf" else "MP4 video"
+    if len(content) > file_limit:
+        limit_mb = file_limit / (1024 * 1024)
+        raise ValueError(
+            f"{file_type_label} files must be {limit_mb:g} MB or smaller"
+        )
+
+    active_materials = (
+        db.query(CourseMaterial)
+        .filter(
+            CourseMaterial.course_id == batch.course_id,
+            CourseMaterial.status != CourseMaterialStatus.REJECTED,
+        )
+        .all()
+    )
+    if len(active_materials) >= COURSE_MATERIAL_MAX_FILES_PER_COURSE:
+        raise ValueError(
+            f"A course can have at most "
+            f"{COURSE_MATERIAL_MAX_FILES_PER_COURSE} active materials"
+        )
+
+    matching_type_count = sum(
+        1 for item in active_materials
+        if item.content_type == ALLOWED_MATERIAL_TYPES[extension]
+    )
+    type_limit = (
+        COURSE_MATERIAL_MAX_PDFS_PER_COURSE
+        if extension == ".pdf"
+        else COURSE_MATERIAL_MAX_VIDEOS_PER_COURSE
+    )
+    if matching_type_count >= type_limit:
+        raise ValueError(
+            f"A course can have at most {type_limit} "
+            f"{'PDF documents' if extension == '.pdf' else 'MP4 videos'}"
+        )
 
     _validate_file_signature(extension, content)
 
