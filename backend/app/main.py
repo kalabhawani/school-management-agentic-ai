@@ -8,7 +8,7 @@ from app.api.admin_course_faculty import (
     router as admin_course_faculty_router,
 )
 from app.api.admin_courses import router as admin_courses_router
-from app.api.admin_faculty import router as admin_faculty_router
+from app.api.admin_faculty import router as admin_faculty_router\nfrom app.api.admin_faculty_courses import router as admin_faculty_courses_router
 from app.api.admin_faculty_profiles import (
     router as admin_faculty_profiles_router,
 )
@@ -54,7 +54,7 @@ app.include_router(admin_courses_router)
 app.include_router(student_auth_router)
 app.include_router(student_courses_router)
 app.include_router(faculty_auth_router)
-app.include_router(admin_faculty_router)
+app.include_router(admin_faculty_router)\napp.include_router(admin_faculty_courses_router)
 app.include_router(faculty_profile_router)
 app.include_router(reviewer_auth_router)
 app.include_router(admin_faculty_profiles_router)
