@@ -1,9 +1,13 @@
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
+import jwt
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import FileResponse
+from fastapi import Query
 from sqlalchemy.orm import Session
 
+from app.config import JWT_ALGORITHM, JWT_SECRET_KEY
 from app.core.student_security import get_current_student
 from app.database.connection import get_db
 from app.database.models import Course, Student
@@ -123,30 +127,66 @@ def list_catalog_course_demo_materials(
         materials = student_course_service.list_student_demo_materials(db, current_student.id, course_id)
     except student_course_service.StudentCourseNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    return [
-        StudentDemoMaterial(
-            id=item.id,
-            title=item.title,
-            description=item.description,
-            original_filename=item.original_filename,
-            content_type=item.content_type,
-            file_size=item.file_size,
-            content_url=f"/api/student/courses/catalog/{course_id}/materials/{item.id}/content",
+
+    result = []
+    for item in materials:
+        preview_token = jwt.encode(
+            {
+                "sub": str(current_student.id),
+                "course_id": str(course_id),
+                "material_id": str(item.id),
+                "type": "student_demo_preview",
+                "iat": datetime.now(UTC),
+                "exp": datetime.now(UTC) + timedelta(minutes=5),
+            },
+            JWT_SECRET_KEY,
+            algorithm=JWT_ALGORITHM,
         )
-        for item in materials
-    ]
+        result.append(
+            StudentDemoMaterial(
+                id=item.id,
+                title=item.title,
+                description=item.description,
+                original_filename=item.original_filename,
+                content_type=item.content_type,
+                file_size=item.file_size,
+                content_url=f"/api/student/courses/catalog/{course_id}/materials/{item.id}/content?preview_token={preview_token}",
+            )
+        )
+    return result
 
 
 @router.get("/catalog/{course_id}/materials/{material_id}/content")
 def get_catalog_course_demo_material_content(
     course_id: UUID,
     material_id: UUID,
+    preview_token: str = Query(...),
     db: Session = Depends(get_db),
-    current_student: Student = Depends(get_current_student),
 ):
+    unauthorized = HTTPException(status_code=401, detail="Demo preview link is invalid or expired")
+    try:
+        payload = jwt.decode(
+            preview_token,
+            JWT_SECRET_KEY,
+            algorithms=[JWT_ALGORITHM],
+            options={"require": ["exp", "iat", "sub"]},
+        )
+        if (
+            payload.get("type") != "student_demo_preview"
+            or payload.get("course_id") != str(course_id)
+            or payload.get("material_id") != str(material_id)
+        ):
+            raise unauthorized
+        student_id = UUID(payload["sub"])
+    except (jwt.InvalidTokenError, ValueError, TypeError, KeyError):
+        raise unauthorized from None
+
+    student = db.get(Student, student_id)
+    if student is None or not student.is_active:
+        raise unauthorized
     try:
         path, material = student_course_service.get_student_demo_material_path(
-            db, current_student.id, course_id, material_id
+            db, student_id, course_id, material_id
         )
     except (student_course_service.StudentCourseNotFoundError, student_course_service.StudentMaterialNotFoundError) as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -156,7 +196,6 @@ def get_catalog_course_demo_material_content(
         filename=material.original_filename,
         content_disposition_type="inline",
     )
-
 
 @router.get("/{course_id}", response_model=CourseResponse, dependencies=[Depends(get_current_student)])
 def get_student_course(course_id: UUID, db: Session = Depends(get_db)) -> Course:
