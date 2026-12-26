@@ -7,6 +7,8 @@ from app.database.models import (
     CourseBatch,
     CourseBatchStatus,
     CourseFacultyAssignment,
+    CourseMaterial,
+    CourseMaterialStatus,
 )
 
 EDITABLE_STATUSES = {
@@ -184,7 +186,23 @@ def submit_batch(
         ]
     ):
         raise ValueError(
-            "Complete all batch details before submitting"
+            "Complete all course details before submitting"
+        )
+
+    materials = db.query(CourseMaterial).filter(
+        CourseMaterial.batch_id == batch.id,
+    ).all()
+    if not materials:
+        raise ValueError(
+            "Upload at least one PDF or video before submitting the course"
+        )
+
+    if any(
+        material.status == CourseMaterialStatus.APPROVED
+        for material in materials
+    ):
+        raise ValueError(
+            "Approved course materials cannot be resubmitted as a new course version"
         )
 
     batch.status = CourseBatchStatus.PENDING
