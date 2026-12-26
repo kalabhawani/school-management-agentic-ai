@@ -42,8 +42,10 @@ export default function CourseDetailsScreen() {
         <Text style={s.muted}>Faculty: {course.faculty_name || 'Academy Faculty'}</Text>
       </View>
       {isPurchased ? (
-        <View style={s.purchased}><Text style={s.purchasedText}>✓ COURSE PURCHASED & ACTIVE</Text></View>
-        <TouchableOpacity style={s.contentButton} onPress={() => router.push({ pathname: '/(student)/courses/[courseId]/content', params: { courseId } })}><Text style={s.contentButtonText}>View Course Content</Text></TouchableOpacity>
+        <>
+          <View style={s.purchased}><Text style={s.purchasedText}>✓ COURSE PURCHASED & ACTIVE</Text></View>
+          <TouchableOpacity style={s.contentButton} onPress={() => router.push({ pathname: '/(student)/courses/[courseId]/content', params: { courseId } })}><Text style={s.contentButtonText}>View Course Content</Text></TouchableOpacity>
+        </>
       ) : (
         <View style={s.actions}>
           <TouchableOpacity style={s.secondary} onPress={() => router.push({ pathname: '/(student)/courses/[courseId]/details', params: { courseId } })}><Text style={s.secondaryText}>View Details</Text></TouchableOpacity>
