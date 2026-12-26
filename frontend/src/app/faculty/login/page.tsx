@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
 import { facultyLogin } from "@/services/faculty-auth.service";
+import { getFacultyProfile } from "@/services/faculty-profile.service";
 
 export default function FacultyLoginPage() {
   const router = useRouter();
@@ -29,7 +30,23 @@ export default function FacultyLoginPage() {
         password,
       });
 
-      router.replace("/faculty/dashboard");
+      try {
+        const profile = await getFacultyProfile();
+        router.replace(
+          profile.status === "APPROVED"
+            ? "/faculty/dashboard"
+            : "/faculty/profile"
+        );
+      } catch (profileError) {
+        if (
+          profileError instanceof Error &&
+          profileError.message === "Faculty profile not found"
+        ) {
+          router.replace("/faculty/profile");
+        } else {
+          throw profileError;
+        }
+      }
     } catch (err) {
       setError(
         err instanceof Error
