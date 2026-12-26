@@ -12,7 +12,6 @@ import {
 
 import type { User } from "@/types/auth";
 import { getCourses, getFacultyDirectory, getFacultyCourses } from "@/services/admin-course.service";
-import type { Course } from "@/types/course";
 import type { AdminFacultyCourse } from "@/services/admin-course.service";
 
 interface DashboardCourse extends AdminFacultyCourse {
