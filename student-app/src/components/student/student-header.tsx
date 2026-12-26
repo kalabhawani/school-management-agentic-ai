@@ -11,8 +11,8 @@ export function StudentHeader() {
     <View style={s.header}>
       <TouchableOpacity style={s.iconButton} onPress={() => setMenuOpen(true)}><Text style={s.menu}>☰</Text></TouchableOpacity>
       <Text numberOfLines={1} style={s.brand}>Anushka Academy</Text>
-      <TouchableOpacity style={s.iconButton} onPress={() => setSearchOpen(v => !v)}><Text style={s.icon}>⌕</Text></TouchableOpacity>
-      <TouchableOpacity style={s.iconButton} onPress={() => Alert.alert('Notifications', 'You are all caught up!')}><Text style={s.icon}>♟</Text><View style={s.badge}><Text style={s.badgeText}>4</Text></View></TouchableOpacity>
+      <TouchableOpacity style={s.iconButton} onPress={() => setSearchOpen(v => !v)}><Text style={s.icon}>🔍</Text></TouchableOpacity>
+      <TouchableOpacity style={s.iconButton} onPress={() => Alert.alert('Notifications', 'You are all caught up!')}><Text style={s.icon}>🔔</Text><View style={s.badge}><Text style={s.badgeText}>4</Text></View></TouchableOpacity>
     </View>
     {searchOpen && <View style={s.search}><TextInput value={search} onChangeText={setSearch} placeholder="Search exams and courses" style={s.input}/></View>}
     <Modal visible={menuOpen} transparent animationType="fade" onRequestClose={() => setMenuOpen(false)}>
