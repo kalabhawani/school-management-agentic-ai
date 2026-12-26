@@ -145,19 +145,16 @@ export default function DashboardPage() {
         <div className="rounded-xl bg-white p-8 shadow-sm">
           <div className="mb-6">
             <h2 className="text-xl font-bold text-slate-900">
-              Faculty Management
+              Administration
             </h2>
 
             <p className="mt-2 text-sm text-slate-500">
-              Create faculty accounts, review applications,
-              and manage faculty approvals.
+              Manage exams and access faculty and course review tools.
             </p>
           </div>
 
           <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-2">
-
             <div className="mb-6 rounded-xl border border-purple-200 bg-purple-50 p-6">
-
               <h3 className="text-lg font-semibold text-slate-900">
                 Exam Management
               </h3>
@@ -174,29 +171,7 @@ export default function DashboardPage() {
                 Manage Exams
               </Link>
             </div>
-
-
-            <div className="mb-6 rounded-xl border border-green-200 bg-green-50 p-6">
-              <h3 className="text-lg font-semibold text-slate-900">
-                Create Faculty Account
-              </h3>
-
-              <p className="mt-2 text-sm text-slate-600">
-                Create faculty login credentials using their
-                email and an initial password.
-              </p>
-
-              <Link
-                href="/dashboard/faculty/create"
-                className="mt-5 inline-block rounded-lg bg-green-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-green-700"
-              >
-                Create Faculty
-              </Link>
-            </div>
-
           </div>
-
-          
 
           <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
 
