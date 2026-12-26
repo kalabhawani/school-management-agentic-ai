@@ -1,9 +1,18 @@
-from sqlalchemy import func
+from datetime import UTC, datetime
+from uuid import UUID
+
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.security import hash_password
-from app.database.models import User
+from app.database.models import (
+    Course,
+    CourseBatch,
+    CourseMaterial,
+    RefreshToken,
+    User,
+)
 from app.schemas.admin_faculty import FacultyCreate
 
 
@@ -28,7 +37,6 @@ def create_faculty(
         role="FACULTY",
         is_active=True,
     )
-
     db.add(faculty)
 
     try:
@@ -42,6 +50,7 @@ def create_faculty(
 
     return faculty
 
+
 def list_faculty_accounts(db: Session) -> list[User]:
     return (
         db.query(User)
@@ -50,3 +59,54 @@ def list_faculty_accounts(db: Session) -> list[User]:
         .order_by(User.created_at.desc())
         .all()
     )
+
+
+def list_faculty_courses(db: Session, faculty_id: UUID) -> list[tuple]:
+    """Return all faculty-created Courses with their parent Exam and material count."""
+    statement = (
+        select(
+            CourseBatch,
+            Course.title,
+            func.count(CourseMaterial.id).label("materials_count"),
+        )
+        .join(Course, Course.id == CourseBatch.course_id)
+        .outerjoin(CourseMaterial, CourseMaterial.batch_id == CourseBatch.id)
+        .where(CourseBatch.faculty_id == faculty_id)
+        .group_by(CourseBatch.id, Course.title)
+        .order_by(CourseBatch.created_at.desc())
+    )
+    return list(db.execute(statement).all())
+
+
+def deactivate_faculty(db: Session, faculty_id: UUID) -> User:
+    """Disable a faculty login and revoke all refresh tokens without deleting history."""
+    faculty = db.scalar(
+        select(User)
+        .where(User.id == faculty_id, User.role == "FACULTY")
+        .with_for_update()
+    )
+    if faculty is None:
+        raise ValueError("Faculty account not found")
+
+    if not faculty.is_active:
+        return faculty
+
+    now = datetime.now(UTC)
+    faculty.is_active = False
+    db.execute(
+        update(RefreshToken)
+        .where(
+            RefreshToken.user_id == faculty_id,
+            RefreshToken.revoked_at.is_(None),
+        )
+        .values(revoked_at=now)
+    )
+
+    try:
+        db.commit()
+        db.refresh(faculty)
+    except Exception:
+        db.rollback()
+        raise
+
+    return faculty

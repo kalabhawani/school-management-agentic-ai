@@ -116,17 +116,24 @@ export async function unassignFaculty(
 }
 
 
+export interface FacultyProfileSummary {
+  id: string;
+  full_name: string;
+  phone: string | null;
+  qualification: string | null;
+  experience: string | null;
+  specialization: string | null;
+  bio: string | null;
+  status: string;
+}
+
 export interface FacultyDirectoryItem {
   faculty_id: string;
   faculty_email: string;
+  account_created_at: string;
   account_is_active: boolean;
-  profile_status:
-    | "NOT_SUBMITTED"
-    | "DRAFT"
-    | "PENDING"
-    | "APPROVED"
-    | "CHANGES_REQUESTED"
-    | "REJECTED";
+  profile_status: string;
+  profile: FacultyProfileSummary | null;
 }
 
 export interface FacultyDirectoryResponse {
@@ -140,16 +147,38 @@ export interface FacultyDirectoryResponse {
   items: FacultyDirectoryItem[];
 }
 
-export async function getApprovedFaculty(): Promise<
-  FacultyDirectoryItem[]
-> {
+export async function getApprovedFaculty(): Promise<FacultyDirectoryItem[]> {
   const response = await apiRequest<FacultyDirectoryResponse>(
     "/api/admin/faculty/directory"
   );
-
   return response.items.filter(
-    (faculty) =>
-      faculty.account_is_active &&
-      faculty.profile_status === "APPROVED"
+    (faculty) => faculty.account_is_active && faculty.profile_status === "APPROVED"
   );
+}
+
+export interface AdminFacultyCourse {
+  id: string;
+  exam_id: string;
+  exam_title: string;
+  name: string;
+  description: string;
+  schedule: string;
+  duration: string;
+  price: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  materials_count: number;
+}
+
+export async function getFacultyDirectory(): Promise<FacultyDirectoryResponse> {
+  return apiRequest<FacultyDirectoryResponse>("/api/admin/faculty/directory");
+}
+
+export async function getFacultyCourses(facultyId: string): Promise<AdminFacultyCourse[]> {
+  return apiRequest<AdminFacultyCourse[]>(`/api/admin/faculty/${facultyId}/courses`);
+}
+
+export async function deactivateFaculty(facultyId: string): Promise<void> {
+  await apiRequest<void>(`/api/admin/faculty/${facultyId}`, { method: "DELETE" });
 }

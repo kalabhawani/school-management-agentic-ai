@@ -20,4 +20,7 @@ export const AUTH_ENDPOINTS = {
 export const COURSE_ENDPOINTS = {
   LIST: '/api/student/courses',
   DETAIL: (id: string) => `/api/student/courses/${id}`,
+  CATALOG: (examId: string) =>
+    `/api/student/courses/catalog?exam_id=${encodeURIComponent(examId)}`,
+  MY_COURSES: '/api/student/courses/my-courses',
 } as const;

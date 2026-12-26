@@ -1,0 +1,1 @@
+import {StudentComingSoon} from '@/components/student/student-coming-soon';export default function LiveScreen(){return <StudentComingSoon title="Live Classes" icon="📹" description="Live interactive classes with your faculty will be available here soon."/>;}
