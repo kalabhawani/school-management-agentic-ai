@@ -3,7 +3,7 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL;
 if (!API_URL) throw new Error('EXPO_PUBLIC_API_URL is not configured');
 
 export const API_CONFIG = {
-  BASE_URL: API_URL.replace(/\\/+$/, ''),
+  BASE_URL: API_URL.replace(/\/+$/, ''),
   TIMEOUT: 15000,
 } as const;
 
@@ -16,12 +16,12 @@ export const AUTH_ENDPOINTS = {
 
 export const COURSE_ENDPOINTS = {
   LIST: '/api/student/courses',
-  DETAIL: (id: string) => `/api/student/courses/${id}`,
-  CATALOG: (examId: string) => `/api/student/courses/catalog?exam_id=${encodeURIComponent(examId)}`,
+  DETAIL: (id: string) => \`/api/student/courses/\${id}\`,
+  CATALOG: (examId: string) => \`/api/student/courses/catalog?exam_id=\${encodeURIComponent(examId)}\`,
   MY_COURSES: '/api/student/courses/my-courses',
-  CATALOG_DETAIL: (id: string) => `/api/student/courses/catalog/${id}/detail`,
-  PURCHASE: (id: string) => `/api/student/courses/catalog/${id}/purchase`,
-  MATERIALS: (id: string) => `/api/student/courses/catalog/${id}/materials`,
+  CATALOG_DETAIL: (id: string) => \`/api/student/courses/catalog/\${id}/detail\`,
+  PURCHASE: (id: string) => \`/api/student/courses/catalog/\${id}/purchase\`,
+  MATERIALS: (id: string) => \`/api/student/courses/catalog/\${id}/materials\`,
   MATERIAL_CONTENT: (courseId: string, materialId: string) =>
-    `/api/student/courses/catalog/${courseId}/materials/${materialId}/content`,
+    \`/api/student/courses/catalog/\${courseId}/materials/\${materialId}/content\`,
 } as const;
