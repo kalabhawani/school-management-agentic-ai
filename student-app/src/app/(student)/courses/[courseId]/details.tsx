@@ -26,7 +26,7 @@ export default function CourseInformationScreen() {
       <Text style={s.label}>Price</Text><Text style={s.value}>{Number(course.price) === 0 ? 'FREE' : `₹${course.price}`}</Text>
       <Text style={s.label}>Faculty</Text><Text style={s.value}>{course.faculty_name || 'Academy Faculty'}</Text>
     </View>
-    <TouchableOpacity style={s.buy} onPress={() => router.push({ pathname: '/courses/[courseId]/buy', params: { courseId } })}><Text style={s.buyText}>Buy Now</Text></TouchableOpacity>
+    <TouchableOpacity style={s.buy} onPress={() => router.push({ pathname: '/(student)/courses/[courseId]/buy', params: { courseId } })}><Text style={s.buyText}>Buy Now</Text></TouchableOpacity>
   </ScrollView>;
 }
 const s = StyleSheet.create({
