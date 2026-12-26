@@ -118,20 +118,20 @@ export default function AdminCourseForm({
         <option value="Bank Exam">Bank Exam</option>
         <option value="SSC Exam">SSC Exam</option>
         <option value="Lab Attendant">Lab Attendant</option>
-        <option value="Rajasthan Foundation">Rajasthan Foundation</option>
-        <option value="Rajasthan Police Exams">Rajasthan Police Exams</option>
+        <option value="Rajasthan Foundation">Foundation</option>
+        <option value="Rajasthan Police Exams">Police Exams</option>
         <option value="Clerk/LDC">Clerk/LDC</option>
         <option value="CET">CET</option>
         <option value="Commerce">Commerce</option>
         <option value="Computer">Computer</option>
         <option value="Patwar & VDO">Patwar & VDO</option>
         <option value="Lab Assistant">Lab Assistant</option>
-        <option value="Other Rajasthan Exams">Other Rajasthan Exams</option>
         <option value="4th Grade & Driver">4th Grade & Driver</option>
         <option value="Current Affairs">Current Affairs</option>
         <option value="Judiciary">Judiciary</option>
         <option value="Safai Karamchari">Safai Karamchari</option>
-        <option value="Other">Other</option>
+        <option value="Safai Karamchari">Free content</option>
+         <option value="Other Rajasthan Exams">Other Exams</option>
         </select>
       </div>
 
