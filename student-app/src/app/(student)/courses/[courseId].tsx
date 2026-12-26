@@ -8,7 +8,8 @@ import { studentCourseService } from '@/services/course.service';
 import type { StudentCourseDetail } from '@/types/course';
 
 export default function CourseDetailsScreen() {
-  const { courseId } = useLocalSearchParams<{ courseId: string }>();
+  const { courseId, purchased } = useLocalSearchParams<{ courseId: string; purchased?: string }>();
+  const isPurchased = purchased === 'true';
   const [course, setCourse] = useState<StudentCourseDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -40,11 +41,15 @@ export default function CourseDetailsScreen() {
         <Text style={s.muted}>Duration: {course.duration}</Text>
         <Text style={s.muted}>Faculty: {course.faculty_name || 'Academy Faculty'}</Text>
       </View>
-      <View style={s.actions}>
-        <TouchableOpacity style={s.secondary} onPress={() => router.push({ pathname: '/(student)/courses/[courseId]/details', params: { courseId } })}><Text style={s.secondaryText}>View Details</Text></TouchableOpacity>
-        <TouchableOpacity style={s.secondary} onPress={() => router.push({ pathname: '/(student)/courses/[courseId]/demo', params: { courseId } })}><Text style={s.secondaryText}>Demo</Text></TouchableOpacity>
-        <TouchableOpacity style={s.primary} onPress={() => router.push({ pathname: '/(student)/courses/[courseId]/buy', params: { courseId } })}><Text style={s.primaryText}>Buy Now</Text></TouchableOpacity>
-      </View>
+      {isPurchased ? (
+        <View style={s.purchased}><Text style={s.purchasedText}>✓ COURSE PURCHASED & ACTIVE</Text></View>
+      ) : (
+        <View style={s.actions}>
+          <TouchableOpacity style={s.secondary} onPress={() => router.push({ pathname: '/(student)/courses/[courseId]/details', params: { courseId } })}><Text style={s.secondaryText}>View Details</Text></TouchableOpacity>
+          <TouchableOpacity style={s.secondary} onPress={() => router.push({ pathname: '/(student)/courses/[courseId]/demo', params: { courseId } })}><Text style={s.secondaryText}>Demo</Text></TouchableOpacity>
+          <TouchableOpacity style={s.primary} onPress={() => router.push({ pathname: '/(student)/courses/[courseId]/buy', params: { courseId } })}><Text style={s.primaryText}>Buy Now</Text></TouchableOpacity>
+        </View>
+      )}
     </ScrollView>
   );
 }
@@ -60,6 +65,6 @@ const s = StyleSheet.create({
   price: { color: '#791A27', fontSize: 23, fontWeight: '900' }, muted: { color: '#666', fontSize: 14 },
   actions: { marginHorizontal: 20, gap: 10 }, secondary: { borderWidth: 1, borderColor: '#791A27', borderRadius: 9, padding: 15, alignItems: 'center' },
   secondaryText: { color: '#791A27', fontWeight: '800' }, primary: { backgroundColor: '#791A27', borderRadius: 9, padding: 16, alignItems: 'center' },
-  primaryText: { color: '#FFF', fontWeight: '900' }, link: { color: '#791A27', fontWeight: '800', margin: 18 },
+  primaryText: { color: '#FFF', fontWeight: '900' }, purchased: { marginHorizontal: 20, padding: 15, borderRadius: 9, backgroundColor: '#E7F5EC', alignItems: 'center' }, purchasedText: { color: '#18733B', fontWeight: '900' }, link: { color: '#791A27', fontWeight: '800', margin: 18 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }, error: { color: '#B42318' },
 });
