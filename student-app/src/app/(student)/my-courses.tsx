@@ -1,11 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
+import { router } from 'expo-router';
 import {
-  ActivityIndicator,
-  FlatList,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  View,
+  ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text,
+  TouchableOpacity, View,
 } from 'react-native';
 import { StudentHeader } from '@/components/student/student-header';
 import { studentCourseService } from '@/services/course.service';
@@ -37,26 +34,24 @@ export default function MyCoursesScreen() {
       <StudentHeader />
       <View style={s.heading}>
         <Text style={s.title}>My Courses</Text>
-        <Text style={s.sub}>Your free and purchased Courses.</Text>
+        <Text style={s.sub}>Courses you have activated or that are free to access.</Text>
       </View>
-      {loading ? (
-        <ActivityIndicator color="#791A27" style={{ marginTop: 30 }} />
-      ) : error ? (
-        <Text style={s.empty}>{error}</Text>
+      {loading ? <ActivityIndicator color="#791A27" style={{ marginTop: 30 }} /> : error ? (
+        <View><Text style={s.empty}>{error}</Text><TouchableOpacity onPress={() => void load()}><Text style={s.retry}>Try again</Text></TouchableOpacity></View>
       ) : (
         <FlatList
           data={courses}
           keyExtractor={(item) => item.id}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} />}
           contentContainerStyle={s.list}
-          ListEmptyComponent={<Text style={s.empty}>You don't have any accessible Courses yet.</Text>}
+          ListEmptyComponent={<Text style={s.empty}>No Courses activated yet. Explore an Exam and select Buy Now to activate a Course.</Text>}
           renderItem={({ item }) => (
-            <View style={s.card}>
+            <TouchableOpacity style={s.card} onPress={() => router.push({ pathname: '/courses/[courseId]', params: { courseId: item.id } })}>
               <Text style={s.name}>{item.name}</Text>
               <Text style={s.exam}>{item.exam_title}</Text>
               <Text style={s.faculty}>Faculty: {item.faculty_name || 'Academy Faculty'}</Text>
-              <Text style={s.price}>{Number(item.price) === 0 ? 'FREE' : `₹${item.price}`}</Text>
-            </View>
+              <View style={s.row}><Text style={s.price}>{Number(item.price) === 0 ? 'FREE' : `₹${item.price}`}</Text><Text style={s.open}>Open Course →</Text></View>
+            </TouchableOpacity>
           )}
         />
       )}
@@ -65,15 +60,11 @@ export default function MyCoursesScreen() {
 }
 
 const s = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#F2F2F2' },
-  heading: { padding: 18 },
-  title: { fontSize: 25, fontWeight: '800', color: '#222' },
-  sub: { fontSize: 13, color: '#777', marginTop: 5 },
-  list: { paddingHorizontal: 16, paddingBottom: 24 },
-  card: { backgroundColor: '#FFF', borderRadius: 10, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: '#E8DADD' },
-  name: { fontSize: 16, fontWeight: '800', color: '#222' },
-  exam: { fontSize: 13, color: '#791A27', marginTop: 6 },
-  faculty: { fontSize: 12, color: '#777', marginTop: 6 },
-  price: { fontSize: 13, color: '#791A27', fontWeight: '800', marginTop: 8 },
-  empty: { textAlign: 'center', color: '#777', marginTop: 35, padding: 20 },
+  page: { flex: 1, backgroundColor: '#F2F2F2' }, heading: { padding: 18 },
+  title: { fontSize: 25, fontWeight: '800', color: '#222' }, sub: { fontSize: 13, color: '#777', marginTop: 5 },
+  list: { paddingHorizontal: 16, paddingBottom: 24 }, card: { backgroundColor: '#FFF', borderRadius: 10, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: '#E8DADD' },
+  name: { fontSize: 16, fontWeight: '800', color: '#222' }, exam: { fontSize: 13, color: '#791A27', marginTop: 6 },
+  faculty: { fontSize: 12, color: '#777', marginTop: 6 }, price: { fontSize: 13, color: '#791A27', fontWeight: '800', marginTop: 8 },
+  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, open: { color: '#791A27', fontWeight: '800', marginTop: 8 },
+  empty: { textAlign: 'center', color: '#777', marginTop: 35, padding: 20 }, retry: { color: '#791A27', textAlign: 'center', fontWeight: '800' },
 });
