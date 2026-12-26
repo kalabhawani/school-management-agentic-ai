@@ -17,9 +17,13 @@ export default function CourseDemoScreen() {
     return () => { active = false; };
   }, [courseId]);
   const openMaterial = async (item: StudentDemoMaterial) => {
+    if (!item.content_url) {
+      setError('The demo content URL is not configured.');
+      return;
+    }
     const url = item.content_url.startsWith('http')
       ? item.content_url
-      : \`\${(process.env.EXPO_PUBLIC_API_URL || '').replace(/\/+$/, '')}\${item.content_url}\`;
+      : `${(process.env.EXPO_PUBLIC_API_URL || '').replace(/\/+$/, '')}${item.content_url}`;
     if (!url) {
       setError('The demo content URL is not configured.');
       return;
