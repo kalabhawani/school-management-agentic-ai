@@ -12,6 +12,8 @@ import {
 
 import type { User } from "@/types/auth";
 import { getCourses, getFacultyDirectory, getFacultyCourses } from "@/services/admin-course.service";
+import { getPendingFacultyProfiles } from "@/services/faculty-review.service";
+import { getPendingBatches } from "@/services/admin-batch.service";
 import type { AdminFacultyCourse } from "@/services/admin-course.service";
 
 interface DashboardCourse extends AdminFacultyCourse {
@@ -24,6 +26,9 @@ export default function DashboardPage() {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [examCount, setExamCount] = useState(0);
+  const [facultyCount, setFacultyCount] = useState(0);
+  const [pendingFacultyCount, setPendingFacultyCount] = useState(0);
+  const [pendingCourseCount, setPendingCourseCount] = useState(0);
   const [dashboardCourses, setDashboardCourses] = useState<DashboardCourse[]>([]);
   const [coursesLoading, setCoursesLoading] = useState(true);
   const [coursesError, setCoursesError] = useState("");
@@ -42,6 +47,14 @@ export default function DashboardPage() {
             getCourses(),
             getFacultyDirectory(),
           ]);
+          const [pendingFaculty, pendingCourses] = await Promise.all([
+            getPendingFacultyProfiles().catch(() => []),
+            getPendingBatches().catch(() => []),
+          ]);
+          if (mounted) {
+            setPendingFacultyCount(pendingFaculty.length);
+            setPendingCourseCount(pendingCourses.length);
+          }
           const facultyCourseGroups = await Promise.all(
             facultyDirectory.items.map(async (faculty) => ({
               faculty_email: faculty.faculty_email,
@@ -50,6 +63,7 @@ export default function DashboardPage() {
           );
           if (mounted) {
             setExamCount(exams.length);
+            setFacultyCount(facultyDirectory.total_faculty);
             setDashboardCourses(
               facultyCourseGroups.flatMap((group) =>
                 group.courses.map((course) => ({
@@ -102,50 +116,13 @@ export default function DashboardPage() {
   return (
     <main className="min-h-screen bg-slate-100">
       <section className="mx-auto max-w-[1600px] space-y-8 p-4 md:p-8">
-        <div className="rounded-xl bg-white p-8 shadow-sm">
-          <h2 className="text-2xl font-bold text-slate-900">
-            Welcome, Super Admin!
-          </h2>
-
-          <p className="mt-2 text-slate-500">
-            Authentication successful.
-          </p>
-
-          <div className="mt-8 grid gap-4 md:grid-cols-3">
-            <div className="rounded-lg bg-blue-50 p-5">
-              <p className="text-sm text-slate-500">
-                Logged-in User
-              </p>
-
-              <p className="mt-2 font-semibold text-slate-900">
-                {user.email}
-              </p>
-            </div>
-
-            <div className="rounded-lg bg-green-50 p-5">
-              <p className="text-sm text-slate-500">
-                User Role
-              </p>
-
-              <p className="mt-2 font-semibold text-slate-900">
-                {user.role}
-              </p>
-            </div>
-
-            <div className="rounded-lg bg-purple-50 p-5">
-              <p className="text-sm text-slate-500">
-                Account Status
-              </p>
-
-              <p className="mt-2 font-semibold text-slate-900">
-                {user.is_active ? "Active" : "Inactive"}
-              </p>
-            </div>
-          </div>
+        <div className="rounded-xl bg-white p-6 shadow-sm md:p-8">
+          <h2 className="text-2xl font-bold text-slate-900">Welcome, Super Admin</h2>
+          <p className="mt-2 text-sm text-slate-500">Here is the current overview of your Training Academy.</p>
         </div>
 
         <section className="space-y-5">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <div className="rounded-xl border border-purple-100 bg-white p-5 shadow-sm">
               <p className="text-sm text-slate-500">Total Exams</p>
               <p className="mt-2 text-3xl font-bold text-slate-900">{coursesLoading ? "—" : examCount}</p>
@@ -160,6 +137,11 @@ export default function DashboardPage() {
               <p className="text-sm text-slate-500">Published Courses</p>
               <p className="mt-2 text-3xl font-bold text-slate-900">{coursesLoading ? "—" : dashboardCourses.filter((course) => course.status === "APPROVED").length}</p>
               <p className="mt-2 text-xs text-slate-500">Approved and available to students</p>
+            </div>
+            <div className="rounded-xl border border-indigo-100 bg-white p-5 shadow-sm">
+              <p className="text-sm text-slate-500">Total Faculty</p>
+              <p className="mt-2 text-3xl font-bold text-slate-900">{coursesLoading ? "—" : facultyCount}</p>
+              <Link href="/dashboard/faculty" className="mt-2 inline-block text-sm font-semibold text-indigo-700 hover:underline">Manage Faculty</Link>
             </div>
           </div>
 
@@ -203,6 +185,19 @@ export default function DashboardPage() {
               </div>
             )}
           </div>
+        </section>
+
+        <section className="grid gap-4 md:grid-cols-2">
+          <Link href="/reviewer/faculty" className="rounded-xl border border-amber-200 bg-white p-5 shadow-sm transition hover:border-amber-400">
+            <p className="text-sm font-medium text-slate-500">Faculty profile reviews</p>
+            <p className="mt-2 text-3xl font-bold text-slate-900">{coursesLoading ? "—" : pendingFacultyCount}</p>
+            <p className="mt-2 text-sm text-amber-700">Open pending faculty reviews →</p>
+          </Link>
+          <Link href="/reviewer/batches" className="rounded-xl border border-purple-200 bg-white p-5 shadow-sm transition hover:border-purple-400">
+            <p className="text-sm font-medium text-slate-500">Course approval reviews</p>
+            <p className="mt-2 text-3xl font-bold text-slate-900">{coursesLoading ? "—" : pendingCourseCount}</p>
+            <p className="mt-2 text-sm text-purple-700">Open pending course reviews →</p>
+          </Link>
         </section>
 
         <div className="rounded-xl bg-white p-8 shadow-sm">
