@@ -176,6 +176,21 @@ export default function DashboardPage() {
             </div>
 
 
+            <div className="mb-6 rounded-xl border border-indigo-200 bg-indigo-50 p-6">
+              <h3 className="text-lg font-semibold text-slate-900">
+                Faculty Directory
+              </h3>
+              <p className="mt-2 text-sm text-slate-600">
+                View faculty profiles, inspect Courses they created, and deactivate faculty accounts.
+              </p>
+              <Link
+                href="/dashboard/faculty"
+                className="mt-5 inline-block rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-indigo-700"
+              >
+                Manage Faculty
+              </Link>
+            </div>
+
             <div className="mb-6 rounded-xl border border-green-200 bg-green-50 p-6">
               <h3 className="text-lg font-semibold text-slate-900">
                 Create Faculty Account
