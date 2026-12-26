@@ -6,6 +6,8 @@ import Link from "next/link";
 
 import { getMyAssignedCourses } from "@/services/faculty-course.service";
 import { getFacultyBatches } from "@/services/faculty-batch.service";
+import { getFacultyProfile } from "@/services/faculty-profile.service";
+import { useRouter } from "next/navigation";
 import type { Course } from "@/types/course";
 import type {
   CourseBatch,
@@ -21,6 +23,7 @@ const statusLabels: Record<CourseBatchStatus, string> = {
 };
 
 export default function FacultyDashboardPage() {
+  const router = useRouter();
   const [courses, setCourses] = useState<Course[]>([]);
   const [batches, setBatches] = useState<CourseBatch[]>([]);
   const [loading, setLoading] = useState(true);
@@ -29,35 +32,53 @@ export default function FacultyDashboardPage() {
   useEffect(() => {
     let active = true;
 
-    Promise.all([
-      getMyAssignedCourses(),
-      getFacultyBatches(),
-    ])
-      .then(([courseResult, batchResult]) => {
+    async function loadDashboard() {
+      try {
+        const profile = await getFacultyProfile();
+
+        if (profile.status !== "APPROVED") {
+          router.replace("/faculty/profile");
+          return;
+        }
+
+        const [courseResult, batchResult] = await Promise.all([
+          getMyAssignedCourses(),
+          getFacultyBatches(),
+        ]);
+
         if (active) {
           setCourses(courseResult);
           setBatches(batchResult);
         }
-      })
-      .catch((err: unknown) => {
-        if (active) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : "Unable to load your faculty dashboard."
-          );
+      } catch (err: unknown) {
+        if (!active) return;
+
+        if (
+          err instanceof Error &&
+          err.message === "Faculty profile not found"
+        ) {
+          router.replace("/faculty/profile");
+          return;
         }
-      })
-      .finally(() => {
+
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Unable to load your faculty dashboard."
+        );
+      } finally {
         if (active) {
           setLoading(false);
         }
-      });
+      }
+    }
+
+    void loadDashboard();
 
     return () => {
       active = false;
     };
-  }, []);
+  }, [router]);
 
   const counts = {
     total: batches.length,
