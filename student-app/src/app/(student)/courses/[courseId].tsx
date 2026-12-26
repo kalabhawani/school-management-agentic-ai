@@ -1,279 +1,65 @@
 import { useEffect, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
-  ActivityIndicator,
-  Image,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
+  ActivityIndicator, Image, ScrollView, StyleSheet, Text,
+  TouchableOpacity, View,
 } from 'react-native';
-
 import { studentCourseService } from '@/services/course.service';
-import type { CourseResponse } from '@/types/course';
+import type { StudentCourseDetail } from '@/types/course';
 
 export default function CourseDetailsScreen() {
-  const { courseId } = useLocalSearchParams<{
-    courseId: string;
-  }>();
-
-  const [course, setCourse] = useState<CourseResponse | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const { courseId } = useLocalSearchParams<{ courseId: string }>();
+  const [course, setCourse] = useState<StudentCourseDetail | null>(null);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    let isMounted = true;
-
-    async function loadCourse() {
-      try {
-        setIsLoading(true);
-        setError(null);
-
-        const response =
-          await studentCourseService.getCourse(courseId);
-
-        if (isMounted) {
-          setCourse(response);
-        }
-      } catch (err) {
-        if (isMounted) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : 'Unable to load course details.',
-          );
-        }
-      } finally {
-        if (isMounted) {
-          setIsLoading(false);
-        }
-      }
-    }
-
-    if (courseId) {
-      void loadCourse();
-    }
-
-    return () => {
-      isMounted = false;
-    };
+    let active = true;
+    if (!courseId) return;
+    studentCourseService.getCourseDetail(courseId)
+      .then((result) => { if (active) setCourse(result); })
+      .catch((err: unknown) => { if (active) setError(err instanceof Error ? err.message : 'Unable to load Course.'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, [courseId]);
 
-  if (isLoading) {
-    return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color="#1E3A8A" />
-        <Text style={styles.loadingText}>
-          Loading course details...
-        </Text>
-      </View>
-    );
-  }
-
-  if (error || !course) {
-    return (
-      <View style={styles.center}>
-        <Text style={styles.errorText}>
-          {error ?? 'Course not found.'}
-        </Text>
-
-        <TouchableOpacity
-          style={styles.button}
-          onPress={() => router.back()}
-        >
-          <Text style={styles.buttonText}>Go Back</Text>
-        </TouchableOpacity>
-      </View>
-    );
-  }
+  if (loading) return <View style={s.center}><ActivityIndicator size="large" color="#791A27" /></View>;
+  if (error || !course) return <View style={s.center}><Text style={s.error}>{error || 'Course not found.'}</Text><TouchableOpacity onPress={() => router.back()}><Text style={s.link}>Go Back</Text></TouchableOpacity></View>;
 
   return (
-    <ScrollView style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()}>
-          <Text style={styles.backButton}>← Back to Courses</Text>
-        </TouchableOpacity>
-
-        <Text style={styles.brand}>Career Luv</Text>
-      </View>
-
-      {course.thumbnail_url ? (
-        <Image
-          source={{ uri: course.thumbnail_url }}
-          style={styles.thumbnail}
-          resizeMode="cover"
-        />
-      ) : (
-        <View style={styles.placeholder}>
-          <Text style={styles.placeholderIcon}>📚</Text>
-        </View>
+    <ScrollView style={s.page} contentContainerStyle={s.content}>
+      <TouchableOpacity onPress={() => router.back()}><Text style={s.link}>← Back to {course.exam_title}</Text></TouchableOpacity>
+      {course.exam_thumbnail_url ? <Image source={{ uri: course.exam_thumbnail_url }} style={s.banner} resizeMode="cover" /> : (
+        <View style={[s.banner, s.placeholder]}><Text style={s.placeholderText}>CAREER LUV</Text></View>
       )}
-
-      <View style={styles.content}>
-        <Text style={styles.category}>{course.category}</Text>
-
-        <Text style={styles.title}>{course.title}</Text>
-
-        <View style={styles.priceCard}>
-          <Text style={styles.priceLabel}>Course Price</Text>
-          <Text style={styles.price}>
-            {Number(course.price) === 0
-              ? 'FREE'
-              : `₹${course.price}`}
-          </Text>
-        </View>
-
-        <Text style={styles.sectionTitle}>
-          About This Course
-        </Text>
-
-        <Text style={styles.description}>
-          {course.description}
-        </Text>
-
-        <View style={styles.infoCard}>
-          <Text style={styles.infoLabel}>Course Category</Text>
-          <Text style={styles.infoValue}>{course.category}</Text>
-
-          <View style={styles.separator} />
-
-          <Text style={styles.infoLabel}>Availability</Text>
-          <Text style={styles.infoValue}>Published</Text>
-        </View>
+      <Text style={s.eyebrow}>{course.exam_title}</Text>
+      <Text style={s.title}>{course.name}</Text>
+      <Text style={s.summary}>{course.description}</Text>
+      <View style={s.info}>
+        <Text style={s.price}>{Number(course.price) === 0 ? 'FREE' : `₹${course.price}`}</Text>
+        <Text style={s.muted}>Duration: {course.duration}</Text>
+        <Text style={s.muted}>Faculty: {course.faculty_name || 'Academy Faculty'}</Text>
+      </View>
+      <View style={s.actions}>
+        <TouchableOpacity style={s.secondary} onPress={() => router.push({ pathname: '/courses/[courseId]/details', params: { courseId } })}><Text style={s.secondaryText}>View Details</Text></TouchableOpacity>
+        <TouchableOpacity style={s.secondary} onPress={() => router.push({ pathname: '/courses/[courseId]/demo', params: { courseId } })}><Text style={s.secondaryText}>Demo</Text></TouchableOpacity>
+        <TouchableOpacity style={s.primary} onPress={() => router.push({ pathname: '/courses/[courseId]/buy', params: { courseId } })}><Text style={s.primaryText}>Buy Now</Text></TouchableOpacity>
       </View>
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F8FAFC',
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: 20,
-    backgroundColor: '#FFFFFF',
-  },
-  backButton: {
-    color: '#1E3A8A',
-    fontWeight: '600',
-  },
-  brand: {
-    color: '#1E3A8A',
-    fontWeight: 'bold',
-    fontSize: 15,
-  },
-  thumbnail: {
-    width: '100%',
-    height: 220,
-    backgroundColor: '#DBEAFE',
-  },
-  placeholder: {
-    height: 220,
-    backgroundColor: '#DBEAFE',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  placeholderIcon: {
-    fontSize: 64,
-  },
-  content: {
-    padding: 22,
-    maxWidth: 800,
-    width: '100%',
-    alignSelf: 'center',
-  },
-  category: {
-    color: '#2563EB',
-    fontWeight: 'bold',
-    fontSize: 13,
-    marginBottom: 10,
-  },
-  title: {
-    fontSize: 27,
-    fontWeight: 'bold',
-    color: '#0F172A',
-    lineHeight: 36,
-  },
-  priceCard: {
-    backgroundColor: '#FFFFFF',
-    padding: 20,
-    borderRadius: 12,
-    marginTop: 24,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  priceLabel: {
-    color: '#64748B',
-    fontSize: 13,
-  },
-  price: {
-    color: '#15803D',
-    fontSize: 26,
-    fontWeight: 'bold',
-    marginTop: 6,
-  },
-  sectionTitle: {
-    color: '#0F172A',
-    fontSize: 20,
-    fontWeight: 'bold',
-    marginTop: 30,
-    marginBottom: 12,
-  },
-  description: {
-    color: '#475569',
-    fontSize: 15,
-    lineHeight: 25,
-  },
-  infoCard: {
-    backgroundColor: '#FFFFFF',
-    padding: 20,
-    borderRadius: 12,
-    marginTop: 28,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  infoLabel: {
-    color: '#64748B',
-    fontSize: 13,
-  },
-  infoValue: {
-    color: '#0F172A',
-    fontSize: 15,
-    fontWeight: '600',
-    marginTop: 6,
-  },
-  separator: {
-    height: 1,
-    backgroundColor: '#E2E8F0',
-    marginVertical: 16,
-  },
-  center: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
-  },
-  loadingText: {
-    marginTop: 12,
-    color: '#64748B',
-  },
-  errorText: {
-    color: '#DC2626',
-    textAlign: 'center',
-  },
-  button: {
-    backgroundColor: '#1E3A8A',
-    padding: 14,
-    borderRadius: 8,
-    marginTop: 20,
-  },
-  buttonText: {
-    color: '#FFFFFF',
-    fontWeight: 'bold',
-  },
+const s = StyleSheet.create({
+  page: { flex: 1, backgroundColor: '#F5F5F5' }, content: { paddingBottom: 35 },
+  banner: { width: '100%', height: 205, marginTop: 16, backgroundColor: '#791A27' },
+  placeholder: { alignItems: 'center', justifyContent: 'center' }, placeholderText: { color: '#FFF', fontSize: 25, fontWeight: '900', letterSpacing: 3 },
+  eyebrow: { color: '#791A27', fontWeight: '800', marginHorizontal: 20, marginTop: 20 },
+  title: { color: '#202020', fontSize: 27, fontWeight: '900', marginHorizontal: 20, marginTop: 7 },
+  summary: { color: '#555', lineHeight: 23, marginHorizontal: 20, marginTop: 12 },
+  info: { backgroundColor: '#FFF', margin: 20, padding: 18, borderRadius: 12, gap: 8 },
+  price: { color: '#791A27', fontSize: 23, fontWeight: '900' }, muted: { color: '#666', fontSize: 14 },
+  actions: { marginHorizontal: 20, gap: 10 }, secondary: { borderWidth: 1, borderColor: '#791A27', borderRadius: 9, padding: 15, alignItems: 'center' },
+  secondaryText: { color: '#791A27', fontWeight: '800' }, primary: { backgroundColor: '#791A27', borderRadius: 9, padding: 16, alignItems: 'center' },
+  primaryText: { color: '#FFF', fontWeight: '900' }, link: { color: '#791A27', fontWeight: '800', margin: 18 },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }, error: { color: '#B42318' },
 });
