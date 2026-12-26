@@ -1,16 +1,17 @@
-
 from datetime import datetime
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.course_batch import CourseBatchResponse
+from app.schemas.course_material import CourseMaterialResponse
 
 
 class AdminBatchReviewItem(BaseModel):
     batch: CourseBatchResponse
     course_title: str
     faculty_email: str
+    materials: list[CourseMaterialResponse] = Field(default_factory=list)
 
 
 class AdminBatchApprovalRequest(BaseModel):
