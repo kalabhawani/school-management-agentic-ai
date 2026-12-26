@@ -36,6 +36,7 @@ def _handle_service_error(error: ValueError):
         (
             "Only PDF",
             "File content does not match",
+            "Uploaded MIME type does not match",
         )
     ):
         code = status.HTTP_415_UNSUPPORTED_MEDIA_TYPE
@@ -84,6 +85,7 @@ async def upload_batch_material(
             faculty_id=faculty.id,
             filename=file.filename,
             content=content,
+            content_type=file.content_type,
             title=title,
             description=description,
         )
