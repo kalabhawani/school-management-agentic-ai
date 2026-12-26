@@ -4,7 +4,6 @@ from uuid import UUID
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import FileResponse
-from fastapi import Query
 from sqlalchemy.orm import Session
 
 from app.config import JWT_ALGORITHM, JWT_SECRET_KEY
