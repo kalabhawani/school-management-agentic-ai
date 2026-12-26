@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { apiRequest } from "@/lib/api";
@@ -18,15 +18,6 @@ export default function AdminFacultyDetailsPage() {
   const [courses, setCourses] = useState<AdminFacultyCourse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-
-  const load = useCallback(async () => {
-    const [directory, courseRows] = await Promise.all([
-      apiRequest<FacultyDirectoryResponse>("/api/admin/faculty/directory"),
-      apiRequest<AdminFacultyCourse[]>(`/api/admin/faculty/${facultyId}/courses`),
-    ]);
-    setFaculty(directory.items.find((item) => item.faculty_id === facultyId) ?? null);
-    setCourses(courseRows);
-  }, [facultyId]);
 
   useEffect(() => {
     let active = true;
