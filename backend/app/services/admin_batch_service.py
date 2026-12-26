@@ -8,6 +8,8 @@ from app.database.models import (
     Course,
     CourseBatch,
     CourseBatchStatus,
+    CourseMaterial,
+    CourseMaterialStatus,
     User,
 )
 
@@ -24,13 +26,23 @@ def _batch_query(db: Session):
     )
 
 
+def _with_materials(db: Session, results):
+    return [
+        (*result, db.query(CourseMaterial).filter(
+            CourseMaterial.batch_id == result[0].id
+        ).order_by(CourseMaterial.created_at.asc()).all())
+        for result in results
+    ]
+
+
 def list_pending_batches(db: Session):
-    return (
+    results = (
         _batch_query(db)
         .filter(CourseBatch.status == CourseBatchStatus.PENDING)
         .order_by(CourseBatch.created_at.asc())
         .all()
     )
+    return _with_materials(db, results)
 
 
 def get_batch_for_review(db: Session, batch_id: UUID):
@@ -43,7 +55,9 @@ def get_batch_for_review(db: Session, batch_id: UUID):
     if result is None:
         raise AdminBatchReviewError("Batch not found")
 
-    return result
+    return (*result, db.query(CourseMaterial).filter(
+        CourseMaterial.batch_id == batch_id
+    ).order_by(CourseMaterial.created_at.asc()).all())
 
 
 def _get_pending_batch(
@@ -93,6 +107,19 @@ def approve_batch(
         reviewer_id,
     )
 
+    materials = db.query(CourseMaterial).filter(
+        CourseMaterial.batch_id == batch.id,
+        CourseMaterial.status.in_([
+            CourseMaterialStatus.PENDING,
+            CourseMaterialStatus.CHANGES_REQUESTED,
+        ]),
+    ).all()
+    for material in materials:
+        material.status = CourseMaterialStatus.APPROVED
+        material.reviewed_by = reviewer_id
+        material.reviewed_at = datetime.now(UTC)
+        material.review_comment = comment.strip() if comment else None
+
     batch.status = CourseBatchStatus.APPROVED
     batch.reviewed_by = reviewer_id
     batch.reviewed_at = datetime.now(UTC)
@@ -120,6 +147,19 @@ def reject_batch(
         reviewer_id,
     )
 
+    materials = db.query(CourseMaterial).filter(
+        CourseMaterial.batch_id == batch.id,
+        CourseMaterial.status.in_([
+            CourseMaterialStatus.PENDING,
+            CourseMaterialStatus.CHANGES_REQUESTED,
+        ]),
+    ).all()
+    for material in materials:
+        material.status = CourseMaterialStatus.REJECTED
+        material.reviewed_by = reviewer_id
+        material.reviewed_at = datetime.now(UTC)
+        material.review_comment = normalized_reason
+
     batch.status = CourseBatchStatus.REJECTED
     batch.reviewed_by = reviewer_id
     batch.reviewed_at = datetime.now(UTC)
@@ -146,6 +186,19 @@ def request_batch_changes(
         batch_id,
         reviewer_id,
     )
+
+    materials = db.query(CourseMaterial).filter(
+        CourseMaterial.batch_id == batch.id,
+        CourseMaterial.status.in_([
+            CourseMaterialStatus.PENDING,
+            CourseMaterialStatus.CHANGES_REQUESTED,
+        ]),
+    ).all()
+    for material in materials:
+        material.status = CourseMaterialStatus.CHANGES_REQUESTED
+        material.reviewed_by = reviewer_id
+        material.reviewed_at = datetime.now(UTC)
+        material.review_comment = normalized_comment
 
     batch.status = CourseBatchStatus.CHANGES_REQUESTED
     batch.reviewed_by = reviewer_id
