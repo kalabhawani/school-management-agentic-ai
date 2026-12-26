@@ -71,7 +71,7 @@ export default function BatchReviewDetails({
         className="inline-flex items-center gap-2 text-sm font-medium text-blue-700 hover:text-blue-900"
       >
         <span aria-hidden="true">←</span>
-        Back to pending batches
+        Back to pending courses
       </button>
 
       <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
@@ -92,7 +92,7 @@ export default function BatchReviewDetails({
 
         <div className="mt-5">
           <h3 className="text-base font-semibold text-gray-900">
-            Batch information
+            Course information
           </h3>
 
           <dl className="mt-2 grid grid-cols-1 gap-x-8 sm:grid-cols-2">
@@ -161,8 +161,8 @@ export default function BatchReviewDetails({
         />
       ) : (
         <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm text-gray-600">
-          This batch is no longer pending review. Refresh the pending list to
-          see the latest review status.
+          This course submission is no longer pending review. Refresh the pending list to
+          see the latest approval status.
         </div>
       )}
     </div>
