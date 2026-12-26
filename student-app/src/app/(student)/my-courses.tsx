@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { router } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
 import {
   ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text,
   TouchableOpacity, View,
@@ -27,7 +27,11 @@ export default function MyCoursesScreen() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  // Tab screens can remain mounted while navigating. Reload every time My Courses gets focus
+  // so a successful demo purchase is visible immediately when the student returns here.
+  useFocusEffect(useCallback(() => {
+    void load();
+  }, [load]));
 
   return (
     <View style={s.page}>
