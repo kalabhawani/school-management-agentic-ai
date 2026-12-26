@@ -172,15 +172,15 @@ def purchase_student_course(db: Session, student_id: UUID, course_id: UUID) -> B
 
 def list_student_demo_materials(db: Session, student_id: UUID, course_id: UUID) -> list[CourseMaterial]:
     course, _, _, _ = get_student_course_detail(db, course_id)
-    if course.price > 0:
-        purchase = db.query(BatchPurchase.id).filter(
-            BatchPurchase.student_id == student_id,
-            BatchPurchase.batch_id == course_id,
-            BatchPurchase.status == BatchPurchaseStatus.CONFIRMED,
-        ).first()
-        if purchase is None:
-            # Demo materials are intentionally previewable before purchase.
-            pass
+    purchase = db.query(BatchPurchase.id).filter(
+        BatchPurchase.student_id == student_id,
+        BatchPurchase.batch_id == course_id,
+        BatchPurchase.status == BatchPurchaseStatus.CONFIRMED,
+    ).first()
+    if course.price > 0 and purchase is None:
+        raise StudentCourseNotFoundError(
+            "Purchase this course to access its learning materials"
+        )
     return (
         db.query(CourseMaterial)
         .filter(
