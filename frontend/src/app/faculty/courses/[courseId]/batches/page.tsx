@@ -781,6 +781,11 @@ export default function FacultyCourseBatchesPage({
                           </p>
                         )}
                       </div>
+                      <div className="mt-5 border-t border-slate-100 pt-4">
+                        <h4 className="text-sm font-semibold text-slate-900">Upload Learning Materials</h4>
+                        <p className="mt-1 mb-3 text-xs text-slate-500">Add PDFs and recorded lessons for this course. Materials are reviewed before students can access them.</p>
+                        <FacultyCourseMaterials batchId={batch.id} />
+                      </div>
                     </article>
                   );
                 })}
@@ -789,20 +794,7 @@ export default function FacultyCourseBatchesPage({
           </section>
         )}
 
-        {course && batches.length > 0 && (
-          <section className="space-y-4">
-            <div>
-              <h2 className="text-xl font-bold text-slate-900">Course Learning Materials</h2>
-              <p className="mt-1 text-sm text-slate-500">Upload study PDFs and recorded lessons to a course batch. Every upload is reviewed before students can access it.</p>
-            </div>
-            {batches.map((batch) => (
-              <div key={batch.id} className="space-y-3">
-                <div className="rounded-lg bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-800">{batch.name}</div>
-                <FacultyCourseMaterials batchId={batch.id} />
-              </div>
-            ))}
-          </section>
-        )}
+
       </div>
     </main>
   );
