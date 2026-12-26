@@ -30,6 +30,8 @@ def _handle_service_error(error: ValueError):
 
     if message == "Batch not found":
         code = status.HTTP_404_NOT_FOUND
+    elif message.startswith(("PDF files", "MP4 video files")):
+        code = status.HTTP_413_CONTENT_TOO_LARGE
     elif message.startswith(
         (
             "Only PDF",
