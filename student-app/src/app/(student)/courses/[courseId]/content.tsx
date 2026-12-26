@@ -1,64 +1,134 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, FlatList, Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { WebView } from 'react-native-webview';
+import { useVideoPlayer, VideoView } from 'expo-video';
+import { Directory, File, Paths } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
 import { studentCourseService } from '@/services/course.service';
 import type { StudentDemoMaterial } from '@/types/course';
+
+const API_BASE = (process.env.EXPO_PUBLIC_API_URL || '').replace(/\/+$/, '');
+
+function VideoMaterial({ url }: { url: string }) {
+  const player = useVideoPlayer(url, (instance) => { instance.play(); });
+  return (
+    <VideoView
+      player={player}
+      style={s.video}
+      nativeControls
+      contentFit="contain"
+      fullscreenOptions={{ enable: true }}
+      allowsPictureInPicture
+    />
+  );
+}
 
 export default function CourseContentScreen() {
   const { courseId } = useLocalSearchParams<{ courseId: string }>();
   const [items, setItems] = useState<StudentDemoMaterial[]>([]);
+  const [selected, setSelected] = useState<StudentDemoMaterial | null>(null);
   const [loading, setLoading] = useState(true);
+  const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState('');
+
   useEffect(() => {
     let active = true;
     studentCourseService.getDemoMaterials(courseId)
       .then((data) => { if (active) setItems(data); })
-      .catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : 'Unable to load Course content.'); })
+      .catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : 'Unable to load course content.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [courseId]);
 
-  const openMaterial = async (item: StudentDemoMaterial) => {
-    if (!item.content_url) {
-      setError('The content URL is not configured.');
-      return;
-    }
-    const url = item.content_url.startsWith('http')
-      ? item.content_url
-      : `${(process.env.EXPO_PUBLIC_API_URL || '').replace(/\/+$/, '')}${item.content_url}`;
+  const contentUrl = useMemo(() => {
+    if (!selected?.content_url) return '';
+    return selected.content_url.startsWith('http') ? selected.content_url : `${API_BASE}${selected.content_url}`;
+  }, [selected]);
+
+  const downloadMaterial = async () => {
+    if (!selected || !contentUrl) return;
+    setDownloading(true);
+    setError('');
     try {
-      await Linking.openURL(url);
-    } catch {
-      setError('Unable to open this file. Please try again.');
+      const downloads = new Directory(Paths.document, 'AnushkaAcademyDownloads');
+      if (!downloads.exists) downloads.create({ idempotent: true, intermediates: true });
+      const safeName = selected.original_filename.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const file = await File.downloadFileAsync(contentUrl, downloads, { idempotent: true });
+      const namedFile = new File(downloads, safeName);
+      if (file.uri !== namedFile.uri) {
+        file.move(namedFile);
+      }
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(namedFile.uri, {
+          mimeType: selected.content_type,
+          dialogTitle: `Save ${selected.title}`,
+        });
+      } else {
+        setError('The file was downloaded to the app documents folder, but sharing is unavailable on this device.');
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to download this material.');
+    } finally {
+      setDownloading(false);
     }
   };
 
+  const isPdf = selected?.content_type.toLowerCase().includes('pdf');
+
   return (
     <View style={s.page}>
-      <TouchableOpacity onPress={() => router.back()}><Text style={s.back}>← Back to Course</Text></TouchableOpacity>
-      <Text style={s.title}>Course Content</Text>
-      <Text style={s.subtitle}>Your approved learning materials, shared by faculty.</Text>
-      {loading ? <ActivityIndicator color="#791A27" style={{ marginTop: 30 }} /> : error ? (
+      <TouchableOpacity onPress={() => selected ? setSelected(null) : router.back()}>
+        <Text style={s.back}>← {selected ? 'All course materials' : 'Back to Course'}</Text>
+      </TouchableOpacity>
+      <Text style={s.title}>{selected ? selected.title : 'Course Content'}</Text>
+      <Text style={s.subtitle}>{selected ? selected.description || selected.original_filename : 'Your approved learning materials, available inside the app.'}</Text>
+
+      {selected ? (
+        <View style={s.viewerContainer}>
+          <View style={s.toolbar}>
+            <Text style={s.fileType}>{isPdf ? 'PDF DOCUMENT' : 'VIDEO LESSON'}</Text>
+            <TouchableOpacity style={s.downloadButton} disabled={downloading} onPress={() => void downloadMaterial()}>
+              <Text style={s.downloadText}>{downloading ? 'Preparing…' : '↓ Download'}</Text>
+            </TouchableOpacity>
+          </View>
+          {isPdf ? (
+            <WebView
+              style={s.pdf}
+              originWhitelist={['*']}
+              source={{ uri: `https://mozilla.github.io/pdf.js/web/viewer.html?file=${encodeURIComponent(contentUrl)}` }}
+              startInLoadingState
+              renderLoading={() => <ActivityIndicator color="#791A27" style={{ marginTop: 30 }} />}
+              onError={() => setError('Unable to display this PDF. Please try downloading it.')}
+            />
+          ) : (
+            <VideoMaterial url={contentUrl} />
+          )}
+        </View>
+      ) : loading ? (
+        <ActivityIndicator color="#791A27" style={{ marginTop: 30 }} />
+      ) : error && items.length === 0 ? (
         <Text style={s.empty}>{error}</Text>
       ) : (
         <FlatList
           data={items}
           keyExtractor={(item) => item.id}
           contentContainerStyle={s.list}
-          ListEmptyComponent={<Text style={s.empty}>No PDF or video content has been published for this Course yet. Please check again later.</Text>}
+          ListEmptyComponent={<Text style={s.empty}>No approved PDF or video content has been published for this course yet.</Text>}
           renderItem={({ item }) => {
-            const isPdf = item.content_type.toLowerCase().includes('pdf');
+            const pdf = item.content_type.toLowerCase().includes('pdf');
             return (
-              <TouchableOpacity style={s.card} activeOpacity={0.8} onPress={() => void openMaterial(item)}>
-                <Text style={s.kind}>{isPdf ? '📄 PDF DOCUMENT' : '▶ VIDEO / LEARNING RESOURCE'}</Text>
+              <TouchableOpacity style={s.card} activeOpacity={0.8} onPress={() => { setError(''); setSelected(item); }}>
+                <Text style={s.kind}>{pdf ? '📄 PDF DOCUMENT' : '▶ VIDEO LESSON'}</Text>
                 <Text style={s.name}>{item.title}</Text>
                 {!!item.description && <Text style={s.description}>{item.description}</Text>}
-                <Text style={s.open}>Open content →</Text>
+                <Text style={s.open}>View inside app →</Text>
               </TouchableOpacity>
             );
           }}
         />
       )}
+      {!!error && selected && <Text style={s.error}>{error}</Text>}
     </View>
   );
 }
@@ -70,4 +140,11 @@ const s = StyleSheet.create({
   kind:{color:'#791A27',fontWeight:'900',fontSize:12},name:{color:'#222',fontWeight:'800',fontSize:16,marginTop:8},
   description:{color:'#777',marginTop:6,lineHeight:19},open:{color:'#791A27',fontWeight:'800',marginTop:14},
   empty:{color:'#777',textAlign:'center',marginTop:35,lineHeight:22},
+  viewerContainer:{flex:1,marginTop:16,backgroundColor:'#FFF',borderRadius:12,overflow:'hidden'},
+  toolbar:{minHeight:56,paddingHorizontal:12,flexDirection:'row',alignItems:'center',justifyContent:'space-between',borderBottomWidth:1,borderBottomColor:'#EEE'},
+  fileType:{fontSize:11,fontWeight:'900',color:'#791A27'},
+  downloadButton:{backgroundColor:'#791A27',paddingHorizontal:14,paddingVertical:9,borderRadius:8},
+  downloadText:{color:'#FFF',fontWeight:'800',fontSize:12},
+  pdf:{flex:1,minHeight:420,backgroundColor:'#E5E5E5'},video:{width:'100%',height:260,backgroundColor:'#000'},
+  error:{color:'#B42318',marginTop:12,fontSize:12},
 });
