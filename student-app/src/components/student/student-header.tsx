@@ -10,14 +10,14 @@ export function StudentHeader() {
   return <>
     <View style={s.header}>
       <TouchableOpacity style={s.iconButton} onPress={() => setMenuOpen(true)}><Text style={s.menu}>☰</Text></TouchableOpacity>
-      <Text numberOfLines={1} style={s.brand}>Anushka Academy</Text>
+      <Text numberOfLines={1} style={s.brand}>Career Luv</Text>
       <TouchableOpacity style={s.iconButton} onPress={() => setSearchOpen(v => !v)}><Text style={s.icon}>🔍</Text></TouchableOpacity>
       <TouchableOpacity style={s.iconButton} onPress={() => Alert.alert('Notifications', 'You are all caught up!')}><Text style={s.icon}>🔔</Text><View style={s.badge}><Text style={s.badgeText}>4</Text></View></TouchableOpacity>
     </View>
     {searchOpen && <View style={s.search}><TextInput value={search} onChangeText={setSearch} placeholder="Search exams and courses" style={s.input}/></View>}
     <Modal visible={menuOpen} transparent animationType="fade" onRequestClose={() => setMenuOpen(false)}>
       <View style={s.modal}><TouchableOpacity style={s.scrim} onPress={() => setMenuOpen(false)}/><View style={s.drawer}>
-        <Text style={s.drawerBrand}>Anushka Academy</Text><Text style={s.name}>{student?.full_name ?? 'Student'}</Text><Text style={s.email}>{student?.email ?? ''}</Text><View style={s.rule}/>
+        <Text style={s.drawerBrand}>Career Luv</Text><Text style={s.name}>{student?.full_name ?? 'Student'}</Text><Text style={s.email}>{student?.email ?? ''}</Text><View style={s.rule}/>
         <TouchableOpacity style={s.item} onPress={() => {setMenuOpen(false);Alert.alert('Profile','Student profile');}}><Text style={s.itemText}>👤  My Profile</Text></TouchableOpacity>
         <TouchableOpacity style={s.item} onPress={() => {setMenuOpen(false);void logout();}}><Text style={[s.itemText,{color:'#A51D32'}]}>↪  Logout</Text></TouchableOpacity>
       </View></View>
