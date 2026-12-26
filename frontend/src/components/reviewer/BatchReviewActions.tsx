@@ -33,7 +33,7 @@ export default function BatchReviewActions({
     if (action !== "approve" && !comment.trim()) {
       setError(
         action === "reject"
-          ? "Please provide a reason before rejecting this batch."
+          ? "Please provide a reason before rejecting this course."
           : "Please explain what changes are required."
       );
       return;
@@ -75,7 +75,7 @@ export default function BatchReviewActions({
       </h3>
 
       <p className="mt-1 text-sm text-gray-600">
-        Approve this batch or send feedback to the faculty member.
+        Approve the complete course, including all attached PDFs and videos, or send it back to faculty.
       </p>
 
       <div className="mt-4">
@@ -121,7 +121,7 @@ export default function BatchReviewActions({
           disabled={isLoading}
           className="rounded-lg bg-green-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {loadingAction === "approve" ? "Approving..." : "Approve batch"}
+          {loadingAction === "approve" ? "Approving..." : "Approve complete course"}
         </button>
 
         <button
@@ -141,7 +141,7 @@ export default function BatchReviewActions({
           disabled={isLoading}
           className="rounded-lg bg-red-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {loadingAction === "reject" ? "Rejecting..." : "Reject batch"}
+          {loadingAction === "reject" ? "Rejecting..." : "Reject course"}
         </button>
       </div>
     </section>
