@@ -44,7 +44,7 @@ export default function BuyCourseScreen() {
     </View>
     <View style={s.actions}>
       <TouchableOpacity style={[s.buy, buying && s.disabled]} disabled={buying} onPress={() => void buy()}><Text style={s.buyText}>{buying ? 'Activating…' : 'Buy'}</Text></TouchableOpacity>
-      <TouchableOpacity style={s.demo} onPress={() => router.push({ pathname: '/courses/[courseId]/demo', params: { courseId } })}><Text style={s.demoText}>Demo</Text></TouchableOpacity>
+      <TouchableOpacity style={s.demo} onPress={() => router.push({ pathname: '/(student)/courses/[courseId]/demo', params: { courseId } })}><Text style={s.demoText}>Demo</Text></TouchableOpacity>
     </View>
     <Text style={s.note}>Demo mode: no payment is collected. Tapping Buy creates a confirmed demo purchase.</Text>
   </ScrollView>;
