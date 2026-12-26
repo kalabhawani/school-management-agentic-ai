@@ -101,6 +101,13 @@ export default function ReviewerDashboardPage() {
             Faculty Reviews
           </Link>
 
+          <Link
+            href="/reviewer/batches"
+            className="rounded-lg bg-purple-600 px-4 py-2 text-sm font-medium text-white hover:bg-purple-700"
+          >
+            Course Reviews
+          </Link>
+
           <button
             onClick={handleLogout}
             disabled={loggingOut}

@@ -154,26 +154,29 @@ export default function DashboardPage() {
             </p>
           </div>
 
-          <div className="mb-6 rounded-xl border border-purple-200 bg-purple-50 p-6">
-            <h3 className="text-lg font-semibold text-slate-900">
-              Exam Management
-            </h3>
+          <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-2">
 
-            <p className="mt-2 text-sm text-slate-600">
-              Create courses, manage course details, and publish
-              courses for students.
-            </p>
+            <div className="mb-6 rounded-xl border border-purple-200 bg-purple-50 p-6">
 
-            <Link
-              href="/dashboard/courses"
-              className="mt-5 inline-block rounded-lg bg-purple-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-purple-700"
-            >
-              Manage Exams
-            </Link>
-          </div>
+              <h3 className="text-lg font-semibold text-slate-900">
+                Exam Management
+              </h3>
 
-          <div className="grid gap-5 md:grid-cols-3">
-            <div className="rounded-xl border border-green-200 bg-green-50 p-6">
+              <p className="mt-2 text-sm text-slate-600">
+                Create courses, manage course details, and publish
+                courses for students.
+              </p>
+
+              <Link
+                href="/dashboard/courses"
+                className="mt-5 inline-block rounded-lg bg-purple-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-purple-700"
+              >
+                Manage Exams
+              </Link>
+            </div>
+
+
+            <div className="mb-6 rounded-xl border border-green-200 bg-green-50 p-6">
               <h3 className="text-lg font-semibold text-slate-900">
                 Create Faculty Account
               </h3>
@@ -190,6 +193,30 @@ export default function DashboardPage() {
                 Create Faculty
               </Link>
             </div>
+
+          </div>
+
+          
+
+          <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+
+            <div className="rounded-xl border border-blue-200 bg-blue-50 p-6">
+              <h3 className="text-lg font-semibold text-slate-900">
+                Reviewer Dashboard
+              </h3>
+
+              <p className="mt-2 text-sm text-slate-600">
+                Access the separate faculty reviewer dashboard.
+              </p>
+
+              <Link
+                href="/reviewer/dashboard"
+                className="mt-5 inline-block rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700"
+              >
+                Open Reviewer Dashboard
+              </Link>
+            </div>
+
 
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-6">
               <h3 className="text-lg font-semibold text-slate-900">
@@ -209,22 +236,25 @@ export default function DashboardPage() {
               </Link>
             </div>
 
-            <div className="rounded-xl border border-blue-200 bg-blue-50 p-6">
+           
+            <div className="rounded-xl border border-purple-200 bg-purple-50 p-6">
               <h3 className="text-lg font-semibold text-slate-900">
-                Reviewer Dashboard
+                Course Reviews
               </h3>
 
               <p className="mt-2 text-sm text-slate-600">
-                Access the separate faculty reviewer dashboard.
+                Review courses submitted by faculty and approve,
+                reject, or request changes.
               </p>
 
               <Link
-                href="/reviewer/dashboard"
-                className="mt-5 inline-block rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700"
+                href="/reviewer/batches"
+                className="mt-5 inline-block rounded-lg bg-purple-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-purple-700"
               >
-                Open Reviewer Dashboard
+                Open Course Reviews
               </Link>
             </div>
+
           </div>
         </div>
       </section>
