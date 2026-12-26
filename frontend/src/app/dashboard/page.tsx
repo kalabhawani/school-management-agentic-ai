@@ -23,7 +23,6 @@ export default function DashboardPage() {
 
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [examCount, setExamCount] = useState(0);
   const [dashboardCourses, setDashboardCourses] = useState<DashboardCourse[]>([]);
   const [coursesLoading, setCoursesLoading] = useState(true);
@@ -85,20 +84,6 @@ export default function DashboardPage() {
     };
   }, [router]);
 
-  async function handleLogout() {
-    if (isLoggingOut) return;
-
-    setIsLoggingOut(true);
-
-    try {
-      await logout();
-      router.replace("/");
-    } catch (error) {
-      console.error("Logout failed:", error);
-
-      setIsLoggingOut(false);
-    }
-  }
 
   if (loading) {
     return (
@@ -116,28 +101,7 @@ export default function DashboardPage() {
 
   return (
     <main className="min-h-screen bg-slate-100">
-      <header className="flex items-center justify-between bg-white px-8 py-5 shadow-sm">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900">
-            Career Luv
-          </h1>
-
-          <p className="text-sm text-slate-500">
-            Super Admin Dashboard
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={handleLogout}
-          disabled={isLoggingOut}
-          className="rounded-lg bg-red-600 px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {isLoggingOut ? "Logging out..." : "Logout"}
-        </button>
-      </header>
-
-      <section className="space-y-8 p-8">
+      <section className="mx-auto max-w-[1600px] space-y-8 p-4 md:p-8">
         <div className="rounded-xl bg-white p-8 shadow-sm">
           <h2 className="text-2xl font-bold text-slate-900">
             Welcome, Super Admin!
