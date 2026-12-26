@@ -91,6 +91,7 @@ def upload_batch_material(
     faculty_id: uuid.UUID,
     filename: str,
     content: bytes,
+    content_type: str | None = None,
     title: str | None = None,
     description: str | None = None,
 ) -> CourseMaterial:
@@ -112,6 +113,9 @@ def upload_batch_material(
         else COURSE_MATERIAL_VIDEO_MAX_FILE_SIZE
     )
     file_type_label = "PDF" if extension == ".pdf" else "MP4 video"
+    expected_content_type = ALLOWED_MATERIAL_TYPES[extension]
+    if content_type and content_type.lower() != expected_content_type:
+        raise ValueError("Uploaded MIME type does not match the file extension")
     if len(content) > file_limit:
         limit_mb = file_limit / (1024 * 1024)
         raise ValueError(
