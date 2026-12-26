@@ -24,12 +24,13 @@ router = APIRouter(
 
 
 def _review_item(result) -> AdminBatchReviewItem:
-    batch, course_title, faculty_email = result
+    batch, course_title, faculty_email, materials = result
 
     return AdminBatchReviewItem(
         batch=CourseBatchResponse.model_validate(batch),
         course_title=course_title,
         faculty_email=faculty_email,
+        materials=materials,
     )
 
 
