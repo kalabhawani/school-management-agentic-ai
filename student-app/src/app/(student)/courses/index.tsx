@@ -1,13 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
-  ActivityIndicator,
-  FlatList,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
+  ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text,
+  TouchableOpacity, View,
 } from 'react-native';
 import { studentCourseService } from '@/services/course.service';
 import type { StudentCourseCatalogItem } from '@/types/course';
@@ -45,9 +40,7 @@ export default function CoursesScreen() {
         <Text style={s.title}>{examTitle || 'Courses'}</Text>
         <Text style={s.subtitle}>Choose a Course under this Exam.</Text>
       </View>
-      {loading ? (
-        <ActivityIndicator color="#791A27" size="large" />
-      ) : error ? (
+      {loading ? <ActivityIndicator color="#791A27" size="large" /> : error ? (
         <View style={s.center}>
           <Text style={s.error}>{error}</Text>
           <TouchableOpacity onPress={() => void loadCourses()}><Text style={s.retry}>Try Again</Text></TouchableOpacity>
@@ -60,7 +53,11 @@ export default function CoursesScreen() {
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadCourses(true)} />}
           ListEmptyComponent={<Text style={s.empty}>No approved Courses are available under this Exam yet.</Text>}
           renderItem={({ item }) => (
-            <View style={s.card}>
+            <TouchableOpacity
+              style={s.card}
+              activeOpacity={0.85}
+              onPress={() => router.push({ pathname: '/courses/[courseId]', params: { courseId: item.id } })}
+            >
               <Text style={s.name}>{item.name}</Text>
               <Text style={s.description} numberOfLines={3}>{item.description}</Text>
               <Text style={s.faculty}>Faculty: {item.faculty_name || 'Academy Faculty'}</Text>
@@ -68,7 +65,8 @@ export default function CoursesScreen() {
                 <Text style={s.price}>{Number(item.price) === 0 ? 'FREE' : `₹${item.price}`}</Text>
                 <Text style={s.duration}>{item.duration}</Text>
               </View>
-            </View>
+              <Text style={s.open}>View Course Details →</Text>
+            </TouchableOpacity>
           )}
         />
       )}
@@ -79,21 +77,14 @@ export default function CoursesScreen() {
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F4F4F4' },
   header: { padding: 18, backgroundColor: '#FFF', flexDirection: 'row', justifyContent: 'space-between' },
-  back: { color: '#791A27', fontWeight: '700' },
-  brand: { color: '#791A27', fontWeight: '800' },
-  heading: { padding: 18 },
-  title: { fontSize: 24, fontWeight: '800', color: '#222' },
-  subtitle: { color: '#777', marginTop: 5 },
-  list: { padding: 16, paddingBottom: 30 },
+  back: { color: '#791A27', fontWeight: '700' }, brand: { color: '#791A27', fontWeight: '800' },
+  heading: { padding: 18 }, title: { fontSize: 24, fontWeight: '800', color: '#222' },
+  subtitle: { color: '#777', marginTop: 5 }, list: { padding: 16, paddingBottom: 30 },
   card: { backgroundColor: '#FFF', borderRadius: 12, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: '#E8DADD' },
-  name: { fontSize: 17, fontWeight: '800', color: '#222' },
-  description: { color: '#666', marginTop: 8, lineHeight: 20 },
-  faculty: { color: '#777', fontSize: 12, marginTop: 10 },
-  footer: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 14 },
-  price: { color: '#791A27', fontWeight: '800', fontSize: 16 },
-  duration: { color: '#777', fontSize: 12 },
-  center: { padding: 24, alignItems: 'center' },
-  error: { color: '#B42318', textAlign: 'center' },
-  retry: { color: '#791A27', fontWeight: '800', marginTop: 12 },
+  name: { fontSize: 17, fontWeight: '800', color: '#222' }, description: { color: '#666', marginTop: 8, lineHeight: 20 },
+  faculty: { color: '#777', fontSize: 12, marginTop: 10 }, footer: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 14 },
+  price: { color: '#791A27', fontWeight: '800', fontSize: 16 }, duration: { color: '#777', fontSize: 12 },
+  open: { color: '#791A27', fontWeight: '800', marginTop: 14 }, center: { padding: 24, alignItems: 'center' },
+  error: { color: '#B42318', textAlign: 'center' }, retry: { color: '#791A27', fontWeight: '800', marginTop: 12 },
   empty: { textAlign: 'center', color: '#777', marginTop: 35 },
 });
