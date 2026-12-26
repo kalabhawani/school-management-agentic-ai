@@ -6,6 +6,7 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from app.config import (
+    COURSE_MATERIAL_MAX_FILE_SIZE,
     COURSE_MATERIAL_MAX_FILES_PER_COURSE,
     COURSE_MATERIAL_MAX_PDFS_PER_COURSE,
     COURSE_MATERIAL_MAX_VIDEOS_PER_COURSE,
