@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiRequest } from "@/lib/api";
 import type {
+  CreateFacultyAccountRequest,
+  CreateFacultyAccountResponse,
   FacultyDirectoryItem,
   FacultyDirectoryResponse,
   FacultyProfileStatus,
@@ -32,6 +34,11 @@ export default function AdminFacultyPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState("");
+  const [createSuccess, setCreateSuccess] = useState("");
 
   const load = useCallback(async () => {
     setError("");
@@ -54,6 +61,31 @@ export default function AdminFacultyPage() {
     void initialize();
     return () => { active = false; };
   }, [router]);
+
+  async function createFaculty(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setCreateError("");
+    setCreateSuccess("");
+    setCreating(true);
+    try {
+      const payload: CreateFacultyAccountRequest = {
+        email: email.trim().toLowerCase(),
+        password,
+      };
+      const response = await apiRequest<CreateFacultyAccountResponse>(
+        "/api/admin/faculty",
+        { method: "POST", body: JSON.stringify(payload) },
+      );
+      setCreateSuccess(`Faculty account created for ${response.email}. The faculty member must submit their profile for approval.`);
+      setEmail("");
+      setPassword("");
+      await load();
+    } catch (err) {
+      setCreateError(err instanceof Error ? err.message : "Unable to create faculty account.");
+    } finally {
+      setCreating(false);
+    }
+  }
 
   async function deactivate(faculty: FacultyDirectoryItem) {
     const displayName = faculty.profile?.full_name || faculty.faculty_email;
@@ -86,8 +118,28 @@ export default function AdminFacultyPage() {
             <h1 className="mt-3 text-2xl font-bold text-slate-900">Faculty Management</h1>
             <p className="mt-1 text-sm text-slate-500">Faculty accounts, profile status and Courses created by each faculty member.</p>
           </div>
-          <Link href="/dashboard/faculty/create" className="rounded-lg bg-green-600 px-5 py-3 text-sm font-semibold text-white hover:bg-green-700">Create Faculty</Link>
+
         </header>
+
+        <section className="rounded-xl bg-white p-5 shadow-sm">
+          <div className="mb-4">
+            <h2 className="text-lg font-semibold text-slate-900">Create Faculty Account</h2>
+            <p className="mt-1 text-sm text-slate-500">Create login credentials. Faculty will complete their profile after signing in.</p>
+          </div>
+          <form onSubmit={createFaculty} className="grid gap-4 md:grid-cols-[1fr_1fr_auto] md:items-end">
+            <div>
+              <label htmlFor="faculty-email" className="mb-1.5 block text-sm font-medium text-slate-700">Faculty email</label>
+              <input id="faculty-email" type="email" required autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} disabled={creating} placeholder="faculty@example.com" className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100" />
+            </div>
+            <div>
+              <label htmlFor="faculty-password" className="mb-1.5 block text-sm font-medium text-slate-700">Initial password</label>
+              <input id="faculty-password" type="password" required minLength={8} autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} disabled={creating} placeholder="At least 8 characters" className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100" />
+            </div>
+            <button type="submit" disabled={creating} className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">{creating ? "Creating..." : "Create Faculty"}</button>
+          </form>
+          {createError && <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{createError}</p>}
+          {createSuccess && <p role="status" className="mt-3 rounded-lg bg-green-50 p-3 text-sm text-green-700">{createSuccess}</p>}
+        </section>
 
         {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>}
 
