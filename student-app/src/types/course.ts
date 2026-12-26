@@ -25,3 +25,27 @@ export interface StudentCourseCatalogItem {
   faculty_id: string;
   faculty_name: string | null;
 }
+
+export interface StudentCourseDetail extends StudentCourseCatalogItem {
+  exam_thumbnail_url: string | null;
+  created_at: string;
+}
+
+export interface StudentDemoMaterial {
+  id: string;
+  title: string;
+  description: string | null;
+  original_filename: string;
+  content_type: string;
+  file_size: number;
+  content_url: string;
+}
+
+export interface StudentCoursePurchase {
+  id: string;
+  batch_id: string;
+  amount_paid: string;
+  currency: string;
+  status: 'PENDING' | 'CONFIRMED' | 'FAILED' | 'REFUNDED';
+  confirmed_at: string | null;
+}
