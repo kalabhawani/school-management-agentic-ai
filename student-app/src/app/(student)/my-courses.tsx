@@ -50,7 +50,7 @@ export default function MyCoursesScreen() {
           contentContainerStyle={s.list}
           ListEmptyComponent={<Text style={s.empty}>No Courses activated yet. Explore an Exam and select Buy Now to activate a Course.</Text>}
           renderItem={({ item }) => (
-            <TouchableOpacity style={s.card} onPress={() => router.push({ pathname: '/(student)/courses/[courseId]', params: { courseId: item.id } })}>
+            <TouchableOpacity style={s.card} onPress={() => router.push({ pathname: '/(student)/courses/[courseId]', params: { courseId: item.id, purchased: 'true' } })}>
               <Text style={s.name}>{item.name}</Text>
               <Text style={s.exam}>{item.exam_title}</Text>
               <Text style={s.faculty}>Faculty: {item.faculty_name || 'Academy Faculty'}</Text>
