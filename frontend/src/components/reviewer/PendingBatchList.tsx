@@ -101,7 +101,7 @@ useEffect(() => {
   if (loading) {
     return (
       <div className="rounded-xl border border-gray-200 bg-white p-8 text-center">
-        <p className="text-sm text-gray-600">Loading pending batches...</p>
+        <p className="text-sm text-gray-600">Loading pending course submissions...</p>
       </div>
     );
   }
@@ -124,7 +124,7 @@ useEffect(() => {
             Pending courses
           </h2>
           <p className="mt-1 text-sm text-gray-600">
-            Review batches submitted by approved faculty.
+            Review each course submission with its details and all attached learning materials.
           </p>
         </div>
 
@@ -157,10 +157,10 @@ useEffect(() => {
       {!error && batches.length === 0 && (
         <div className="rounded-xl border border-dashed border-gray-300 bg-white px-6 py-10 text-center">
           <h3 className="text-base font-semibold text-gray-800">
-            No pending batches
+            No pending course submissions
           </h3>
           <p className="mt-2 text-sm text-gray-500">
-            New faculty batch submissions will appear here for review.
+            New faculty course submissions will appear here for review.
           </p>
         </div>
       )}
