@@ -14,7 +14,6 @@ import {
 } from "@/services/faculty-profile.service";
 
 import type { FacultyProfile } from "@/types/faculty";
-import { facultyLogout } from "@/services/faculty-auth.service";
 
 export default function FacultyProfilePage() {
   const [profile, setProfile] = useState<FacultyProfile | null>(null);
@@ -22,23 +21,9 @@ export default function FacultyProfilePage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [loggingOut, setLoggingOut] = useState(false);
 
   const router = useRouter();
 
-  async function handleLogout() {
-    setLoggingOut(true);
-
-    try {
-      await facultyLogout();
-    } catch (error) {
-      console.error("Faculty logout failed:", error);
-    } finally {
-      setLoggingOut(false);
-      router.replace("/faculty/login");
-      router.refresh();
-    }
-  }
 
   useEffect(() => {
     let active = true;
@@ -132,14 +117,6 @@ export default function FacultyProfilePage() {
               My Assigned Courses
             </Link>
 
-            <button
-              type="button"
-              onClick={handleLogout}
-              disabled={loggingOut}
-              className="rounded-lg bg-red-600 px-5 py-2.5 font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {loggingOut ? "Logging out..." : "Logout"}
-            </button>
           </div>
         </header>
 
