@@ -41,7 +41,7 @@ export default function CourseDetailsScreen() {
         <Text style={s.muted}>Faculty: {course.faculty_name || 'Academy Faculty'}</Text>
       </View>
       <View style={s.actions}>
-        <TouchableOpacity style={s.secondary} onPress={() => router.push({ pathname: '/courses/[courseId]/details', params: { courseId } })}><Text style={s.secondaryText}>View Details</Text></TouchableOpacity>
+        <TouchableOpacity style={s.secondary} onPress={() => router.push({ pathname: '/(student)/courses/[courseId]/details', params: { courseId } })}><Text style={s.secondaryText}>View Details</Text></TouchableOpacity>
         <TouchableOpacity style={s.secondary} onPress={() => router.push({ pathname: '/courses/[courseId]/demo', params: { courseId } })}><Text style={s.secondaryText}>Demo</Text></TouchableOpacity>
         <TouchableOpacity style={s.primary} onPress={() => router.push({ pathname: '/courses/[courseId]/buy', params: { courseId } })}><Text style={s.primaryText}>Buy Now</Text></TouchableOpacity>
       </View>
