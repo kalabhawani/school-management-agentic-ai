@@ -56,7 +56,7 @@ export default function CoursesScreen() {
             <TouchableOpacity
               style={s.card}
               activeOpacity={0.85}
-              onPress={() => router.push({ pathname: '/courses/[courseId]', params: { courseId: item.id } })}
+              onPress={() => router.push({ pathname: '/(student)/courses/[courseId]', params: { courseId: item.id } })}
             >
               <Text style={s.name}>{item.name}</Text>
               <Text style={s.description} numberOfLines={3}>{item.description}</Text>
