@@ -196,8 +196,6 @@ export default function DashboardPage() {
 
           </div>
 
-          
-
           <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
 
             <div className="rounded-xl border border-blue-200 bg-blue-50 p-6">
