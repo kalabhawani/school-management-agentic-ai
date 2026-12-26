@@ -11,6 +11,13 @@ import {
 } from "@/services/auth.service";
 
 import type { User } from "@/types/auth";
+import { getCourses, getFacultyDirectory, getFacultyCourses } from "@/services/admin-course.service";
+import type { Course } from "@/types/course";
+import type { AdminFacultyCourse } from "@/services/admin-course.service";
+
+interface DashboardCourse extends AdminFacultyCourse {
+  faculty_email: string;
+}
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -18,6 +25,10 @@ export default function DashboardPage() {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [examCount, setExamCount] = useState(0);
+  const [dashboardCourses, setDashboardCourses] = useState<DashboardCourse[]>([]);
+  const [coursesLoading, setCoursesLoading] = useState(true);
+  const [coursesError, setCoursesError] = useState("");
 
   useEffect(() => {
     let mounted = true;
@@ -26,8 +37,36 @@ export default function DashboardPage() {
       try {
         const currentUser = await getCurrentUser();
 
-        if (mounted) {
-          setUser(currentUser);
+        if (mounted) setUser(currentUser);
+
+        try {
+          const [exams, facultyDirectory] = await Promise.all([
+            getCourses(),
+            getFacultyDirectory(),
+          ]);
+          const facultyCourseGroups = await Promise.all(
+            facultyDirectory.items.map(async (faculty) => ({
+              faculty_email: faculty.faculty_email,
+              courses: await getFacultyCourses(faculty.faculty_id).catch(() => []),
+            }))
+          );
+          if (mounted) {
+            setExamCount(exams.length);
+            setDashboardCourses(
+              facultyCourseGroups.flatMap((group) =>
+                group.courses.map((course) => ({
+                  ...course,
+                  faculty_email: group.faculty_email,
+                }))
+              ).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+            );
+          }
+        } catch (dashboardError) {
+          if (mounted) setCoursesError(
+            dashboardError instanceof Error ? dashboardError.message : "Unable to load dashboard course summary."
+          );
+        } finally {
+          if (mounted) setCoursesLoading(false);
         }
       } catch {
         if (mounted) {
@@ -141,6 +180,67 @@ export default function DashboardPage() {
             </div>
           </div>
         </div>
+
+        <section className="space-y-5">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="rounded-xl border border-purple-100 bg-white p-5 shadow-sm">
+              <p className="text-sm text-slate-500">Total Exams</p>
+              <p className="mt-2 text-3xl font-bold text-slate-900">{coursesLoading ? "—" : examCount}</p>
+              <Link href="/dashboard/courses" className="mt-2 inline-block text-sm font-semibold text-purple-700 hover:underline">Manage Exams</Link>
+            </div>
+            <div className="rounded-xl border border-blue-100 bg-white p-5 shadow-sm">
+              <p className="text-sm text-slate-500">Total Courses</p>
+              <p className="mt-2 text-3xl font-bold text-slate-900">{coursesLoading ? "—" : dashboardCourses.length}</p>
+              <p className="mt-2 text-xs text-slate-500">Faculty-created courses across all Exams</p>
+            </div>
+            <div className="rounded-xl border border-green-100 bg-white p-5 shadow-sm">
+              <p className="text-sm text-slate-500">Published Courses</p>
+              <p className="mt-2 text-3xl font-bold text-slate-900">{coursesLoading ? "—" : dashboardCourses.filter((course) => course.status === "APPROVED").length}</p>
+              <p className="mt-2 text-xs text-slate-500">Approved and available to students</p>
+            </div>
+          </div>
+
+          <div className="overflow-hidden rounded-xl bg-white shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">Courses Overview</h2>
+                <p className="mt-1 text-sm text-slate-500">Courses created by faculty and their parent Exam.</p>
+              </div>
+              <Link href="/dashboard/courses" className="text-sm font-semibold text-blue-600 hover:underline">Manage Exams</Link>
+            </div>
+            {coursesError && <p role="alert" className="m-5 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{coursesError}</p>}
+            {coursesLoading ? (
+              <p className="p-6 text-sm text-slate-500">Loading courses...</p>
+            ) : dashboardCourses.length === 0 ? (
+              <p className="p-6 text-sm text-slate-500">No faculty-created courses found yet.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[760px] text-left text-sm">
+                  <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                    <tr>
+                      <th className="px-5 py-3">Course</th>
+                      <th className="px-5 py-3">Exam</th>
+                      <th className="px-5 py-3">Faculty</th>
+                      <th className="px-5 py-3">Status</th>
+                      <th className="px-5 py-3">Created</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {dashboardCourses.map((course) => (
+                      <tr key={course.id}>
+                        <td className="px-5 py-4 font-semibold text-slate-900">{course.name}</td>
+                        <td className="px-5 py-4 text-slate-600">{course.exam_title}</td>
+                        <td className="px-5 py-4 text-slate-600">{course.faculty_email}</td>
+                        <td className="px-5 py-4"><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">{course.status.replaceAll("_", " ")}</span></td>
+                        <td className="px-5 py-4 text-slate-600">{new Date(course.created_at).toLocaleDateString("en-IN")}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </section>
 
         <div className="rounded-xl bg-white p-8 shadow-sm">
           <div className="mb-6">
