@@ -8,6 +8,7 @@ export default function CoursesStackLayout() {
       <Stack.Screen name="[courseId]/details" />
       <Stack.Screen name="[courseId]/demo" />
       <Stack.Screen name="[courseId]/buy" />
+      <Stack.Screen name="[courseId]/payment" />
     </Stack>
   );
 }
