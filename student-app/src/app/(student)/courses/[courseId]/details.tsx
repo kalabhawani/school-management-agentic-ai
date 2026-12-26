@@ -5,7 +5,8 @@ import { studentCourseService } from '@/services/course.service';
 import type { StudentCourseDetail } from '@/types/course';
 
 export default function CourseInformationScreen() {
-  const { courseId } = useLocalSearchParams<{ courseId: string }>();
+  const { courseId, purchased } = useLocalSearchParams<{ courseId: string; purchased?: string }>();
+  const isPurchased = purchased === 'true';
   const [course, setCourse] = useState<StudentCourseDetail | null>(null);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -26,7 +27,7 @@ export default function CourseInformationScreen() {
       <Text style={s.label}>Price</Text><Text style={s.value}>{Number(course.price) === 0 ? 'FREE' : `₹${course.price}`}</Text>
       <Text style={s.label}>Faculty</Text><Text style={s.value}>{course.faculty_name || 'Academy Faculty'}</Text>
     </View>
-    <TouchableOpacity style={s.buy} onPress={() => router.push({ pathname: '/(student)/courses/[courseId]/buy', params: { courseId } })}><Text style={s.buyText}>Buy Now</Text></TouchableOpacity>
+    {!isPurchased ? <TouchableOpacity style={s.buy} onPress={() => router.push({ pathname: '/(student)/courses/[courseId]/buy', params: { courseId } })}><Text style={s.buyText}>Buy Now</Text></TouchableOpacity> : null}
   </ScrollView>;
 }
 const s = StyleSheet.create({
