@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, FlatList, Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { API_CONFIG } from '@/constants/config';
 import { studentCourseService } from '@/services/course.service';
-import { tokenService } from '@/services/token.service';
 import type { StudentDemoMaterial } from '@/types/course';
 
 export default function CourseDemoScreen() {
@@ -19,10 +17,13 @@ export default function CourseDemoScreen() {
     return () => { active = false; };
   }, [courseId]);
   const openMaterial = async (item: StudentDemoMaterial) => {
-    const token = await tokenService.getAccessToken();
-    if (!token) { setError('Your session has expired. Please log in again.'); return; }
-    // Open the authenticated content route through the API using a short-lived token URL.
-    const url = `${API_CONFIG.BASE_URL}${item.content_url}?access_token=${encodeURIComponent(token)}`;
+    const url = item.content_url.startsWith('http')
+      ? item.content_url
+      : `${(process.env.EXPO_PUBLIC_API_URL || '').replace(/\\/+$/, '')}${item.content_url}`;
+    if (!url) {
+      setError('The demo content URL is not configured.');
+      return;
+    }
     await Linking.openURL(url);
   };
   return <View style={s.page}>
