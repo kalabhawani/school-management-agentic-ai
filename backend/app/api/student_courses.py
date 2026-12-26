@@ -1,21 +1,24 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.core.student_security import get_current_student
 from app.database.connection import get_db
 from app.database.models import Course, Student
 from app.schemas.course import CourseResponse
-from app.schemas.student_course_catalog import StudentCourseCatalogItem
+from app.schemas.student_course_catalog import (
+    StudentCourseCatalogItem,
+    StudentCourseDetail,
+    StudentCoursePurchaseResponse,
+    StudentDemoMaterial,
+)
 from app.schemas.student_courses import StudentEnrollmentResponse
 from app.services import course_service, student_course_service
 from app.services.student_course_service import AlreadyEnrolledError
 
-router = APIRouter(
-    prefix="/api/student/courses",
-    tags=["Student Courses"],
-)
+router = APIRouter(prefix="/api/student/courses", tags=["Student Courses"])
 
 
 def _catalog_response(rows: list[tuple]) -> list[StudentCourseCatalogItem]:
@@ -36,17 +39,12 @@ def _catalog_response(rows: list[tuple]) -> list[StudentCourseCatalogItem]:
     ]
 
 
-@router.get(
-    "",
-    response_model=list[CourseResponse],
-    dependencies=[Depends(get_current_student)],
-)
+@router.get("", response_model=list[CourseResponse], dependencies=[Depends(get_current_student)])
 def list_student_courses(
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=20, ge=1, le=100),
     db: Session = Depends(get_db),
 ) -> list[Course]:
-    # Existing endpoint remains the published Exam catalogue for Home.
     return course_service.get_published_courses(db=db, skip=skip, limit=limit)
 
 
@@ -65,51 +63,118 @@ def list_my_student_courses(
     db: Session = Depends(get_db),
     current_student: Student = Depends(get_current_student),
 ):
-    rows = student_course_service.list_student_accessible_courses(
-        db=db,
-        student_id=current_student.id,
-    )
+    rows = student_course_service.list_student_accessible_courses(db=db, student_id=current_student.id)
     return _catalog_response(rows)
 
 
-@router.get(
-    "/{course_id}",
-    response_model=CourseResponse,
-    dependencies=[Depends(get_current_student)],
-)
+@router.get("/catalog/{course_id}/detail", response_model=StudentCourseDetail)
+def get_catalog_course_detail(
+    course_id: UUID,
+    db: Session = Depends(get_db),
+    current_student: Student = Depends(get_current_student),
+):
+    try:
+        course, exam_title, exam_thumbnail_url, faculty_name = student_course_service.get_student_course_detail(db, course_id)
+    except student_course_service.StudentCourseNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return StudentCourseDetail(
+        id=course.id,
+        exam_id=course.course_id,
+        exam_title=exam_title,
+        name=course.name,
+        description=course.description,
+        schedule=course.schedule,
+        duration=course.duration,
+        price=course.price,
+        faculty_id=course.faculty_id,
+        faculty_name=faculty_name,
+        exam_thumbnail_url=exam_thumbnail_url,
+        created_at=course.created_at,
+    )
+
+
+@router.post("/catalog/{course_id}/purchase", response_model=StudentCoursePurchaseResponse)
+def purchase_catalog_course(
+    course_id: UUID,
+    db: Session = Depends(get_db),
+    current_student: Student = Depends(get_current_student),
+):
+    try:
+        purchase = student_course_service.purchase_student_course(db, current_student.id, course_id)
+    except student_course_service.StudentCourseNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return StudentCoursePurchaseResponse(
+        id=purchase.id,
+        batch_id=purchase.batch_id,
+        amount_paid=purchase.amount_paid,
+        currency=purchase.currency,
+        status=purchase.status.value,
+        confirmed_at=purchase.confirmed_at,
+    )
+
+
+@router.get("/catalog/{course_id}/materials", response_model=list[StudentDemoMaterial])
+def list_catalog_course_demo_materials(
+    course_id: UUID,
+    db: Session = Depends(get_db),
+    current_student: Student = Depends(get_current_student),
+):
+    try:
+        materials = student_course_service.list_student_demo_materials(db, current_student.id, course_id)
+    except student_course_service.StudentCourseNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return [
+        StudentDemoMaterial(
+            id=item.id,
+            title=item.title,
+            description=item.description,
+            original_filename=item.original_filename,
+            content_type=item.content_type,
+            file_size=item.file_size,
+            content_url=f"/api/student/courses/catalog/{course_id}/materials/{item.id}/content",
+        )
+        for item in materials
+    ]
+
+
+@router.get("/catalog/{course_id}/materials/{material_id}/content")
+def get_catalog_course_demo_material_content(
+    course_id: UUID,
+    material_id: UUID,
+    db: Session = Depends(get_db),
+    current_student: Student = Depends(get_current_student),
+):
+    try:
+        path, material = student_course_service.get_student_demo_material_path(
+            db, current_student.id, course_id, material_id
+        )
+    except (student_course_service.StudentCourseNotFoundError, student_course_service.StudentMaterialNotFoundError) as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return FileResponse(
+        path,
+        media_type=material.content_type,
+        filename=material.original_filename,
+        content_disposition_type="inline",
+    )
+
+
+@router.get("/{course_id}", response_model=CourseResponse, dependencies=[Depends(get_current_student)])
 def get_student_course(course_id: UUID, db: Session = Depends(get_db)) -> Course:
     course = course_service.get_published_course(db=db, course_id=course_id)
     if course is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Course not found",
-        )
+        raise HTTPException(status_code=404, detail="Course not found")
     return course
 
 
-@router.post(
-    "/{course_id}/enroll",
-    response_model=StudentEnrollmentResponse,
-    status_code=status.HTTP_201_CREATED,
-)
+@router.post("/{course_id}/enroll", response_model=StudentEnrollmentResponse, status_code=status.HTTP_201_CREATED)
 def enroll_in_course(
     course_id: UUID,
     db: Session = Depends(get_db),
     current_student: Student = Depends(get_current_student),
 ) -> StudentEnrollmentResponse:
     try:
-        return student_course_service.enroll_student(
-            db=db,
-            student_id=current_student.id,
-            course_id=course_id,
-        )
+        return student_course_service.enroll_student(db=db, student_id=current_student.id, course_id=course_id)
     except student_course_service.CourseNotAvailableError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(exc),
-        ) from exc
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
     except AlreadyEnrolledError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=str(exc),
-        ) from exc
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
