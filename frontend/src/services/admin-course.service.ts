@@ -116,45 +116,6 @@ export async function unassignFaculty(
 }
 
 
-export interface FacultyDirectoryItem {
-  faculty_id: string;
-  faculty_email: string;
-  account_is_active: boolean;
-  profile_status:
-    | "NOT_SUBMITTED"
-    | "DRAFT"
-    | "PENDING"
-    | "APPROVED"
-    | "CHANGES_REQUESTED"
-    | "REJECTED";
-}
-
-export interface FacultyDirectoryResponse {
-  total_faculty: number;
-  not_submitted: number;
-  draft: number;
-  pending: number;
-  approved: number;
-  changes_requested: number;
-  rejected: number;
-  items: FacultyDirectoryItem[];
-}
-
-export async function getApprovedFaculty(): Promise<
-  FacultyDirectoryItem[]
-> {
-  const response = await apiRequest<FacultyDirectoryResponse>(
-    "/api/admin/faculty/directory"
-  );
-
-  return response.items.filter(
-    (faculty) =>
-      faculty.account_is_active &&
-      faculty.profile_status === "APPROVED"
-  );
-}
-
-
 export interface FacultyProfileSummary {
   id: string;
   full_name: string;
@@ -184,6 +145,15 @@ export interface FacultyDirectoryResponse {
   changes_requested: number;
   rejected: number;
   items: FacultyDirectoryItem[];
+}
+
+export async function getApprovedFaculty(): Promise<FacultyDirectoryItem[]> {
+  const response = await apiRequest<FacultyDirectoryResponse>(
+    "/api/admin/faculty/directory"
+  );
+  return response.items.filter(
+    (faculty) => faculty.account_is_active && faculty.profile_status === "APPROVED"
+  );
 }
 
 export interface AdminFacultyCourse {
