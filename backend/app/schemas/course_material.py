@@ -1,4 +1,3 @@
-
 from datetime import datetime
 from uuid import UUID
 
@@ -27,22 +26,26 @@ class CourseMaterialResponse(BaseModel):
     updated_at: datetime
 
 
+class StudentCourseMaterialResponse(BaseModel):
+    id: UUID
+    course_id: UUID
+    batch_id: UUID
+    batch_name: str
+    title: str
+    description: str | None
+    content_type: str
+    file_size: int
+    created_at: datetime
+    content_url: str
+
+
 class CourseMaterialReviewRequest(BaseModel):
-    comment: str | None = Field(
-        default=None,
-        max_length=2000,
-    )
+    comment: str | None = Field(default=None, max_length=2000)
 
 
 class CourseMaterialRejectionRequest(BaseModel):
-    reason: str = Field(
-        min_length=3,
-        max_length=2000,
-    )
+    reason: str = Field(min_length=3, max_length=2000)
 
 
 class CourseMaterialChangesRequest(BaseModel):
-    comment: str = Field(
-        min_length=3,
-        max_length=2000,
-    )
+    comment: str = Field(min_length=3, max_length=2000)
