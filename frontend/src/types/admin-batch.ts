@@ -1,4 +1,3 @@
-
 import type {
   CourseBatch,
   CourseBatchStatus,
@@ -8,20 +7,12 @@ export interface AdminBatchReviewItem {
   batch: CourseBatch;
   course_title: string;
   faculty_email: string;
+  materials: BatchMaterial[];
 }
 
-export interface AdminBatchApprovalRequest {
-  comment?: string | null;
-}
-
-export interface AdminBatchRejectionRequest {
-  reason: string;
-}
-
-export interface AdminBatchChangesRequest {
-  comment: string;
-}
-
+export interface AdminBatchApprovalRequest { comment?: string | null; }
+export interface AdminBatchRejectionRequest { reason: string; }
+export interface AdminBatchChangesRequest { comment: string; }
 export interface AdminBatchReviewResponse {
   id: string;
   status: CourseBatchStatus;
@@ -29,13 +20,7 @@ export interface AdminBatchReviewResponse {
   reviewed_by: string;
   review_comment: string | null;
 }
-
-export type BatchMaterialStatus =
-  | "PENDING"
-  | "APPROVED"
-  | "REJECTED"
-  | "CHANGES_REQUESTED";
-
+export type BatchMaterialStatus = "PENDING" | "APPROVED" | "REJECTED" | "CHANGES_REQUESTED";
 export interface BatchMaterial {
   id: string;
   course_id: string;
