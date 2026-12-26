@@ -152,7 +152,7 @@ export default function BatchReviewDetails({
         )}
       </section>
 
-      <BatchMaterialPreview />
+      <BatchMaterialPreview materials={item.materials ?? []} />
 
       {batch.status === "PENDING" ? (
         <BatchReviewActions
