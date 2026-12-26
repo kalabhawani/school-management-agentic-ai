@@ -2,11 +2,13 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
 import {
   getCurrentFaculty,
   refreshFacultySession,
+  facultyLogout,
 } from "@/services/faculty-auth.service";
 
 import { getFacultyAccessToken } from "@/lib/api";
@@ -121,7 +123,82 @@ function FacultyLayoutContent({
     );
   }
 
-  return <>{children}</>;
+  const navigation = [
+    { label: "Dashboard", href: "/faculty/dashboard", icon: "▦" },
+    { label: "My Profile", href: "/faculty/profile", icon: "♙" },
+    { label: "My Courses", href: "/faculty/courses", icon: "▤" },
+    { label: "Upload Materials", href: "/faculty/courses", icon: "⇧" },
+  ];
+
+  async function handleLogout() {
+    try {
+      await facultyLogout();
+    } catch (error) {
+      console.error("Faculty logout failed:", error);
+    } finally {
+      router.replace("/faculty/login");
+      router.refresh();
+    }
+  }
+
+  const pageTitle = pathname.startsWith("/faculty/courses")
+    ? "My Courses"
+    : pathname === "/faculty/profile"
+      ? "My Profile"
+      : "Dashboard";
+
+  return (
+    <div className="min-h-screen bg-slate-100">
+      <header className="fixed inset-x-0 top-0 z-30 flex h-[72px] items-center justify-between border-b border-slate-200 bg-white px-4 shadow-sm md:px-7">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-700 text-lg font-bold text-white">T</div>
+          <div className="min-w-0">
+            <p className="truncate text-base font-bold text-slate-900">Training Academy</p>
+            <p className="text-xs text-slate-500">Faculty Portal</p>
+          </div>
+          <span className="ml-3 hidden border-l border-slate-200 pl-5 text-lg font-semibold text-slate-800 sm:inline">{pageTitle}</span>
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="hidden text-sm text-slate-500 md:inline">Faculty Workspace</span>
+          <button type="button" onClick={handleLogout} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700">Logout</button>
+        </div>
+      </header>
+
+      <aside className="fixed bottom-0 left-0 top-[72px] z-20 hidden w-[248px] border-r border-slate-200 bg-white px-4 py-6 md:block">
+        <p className="mb-3 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">Faculty menu</p>
+        <nav className="space-y-1">
+          {navigation.map((item) => {
+            const active = item.href === "/faculty/dashboard"
+              ? pathname === item.href
+              : item.href === "/faculty/courses"
+                ? pathname.startsWith(item.href)
+                : pathname === item.href;
+            return (
+              <Link key={item.label} href={item.href} className={`flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium transition ${active ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}>
+                <span className="flex h-6 w-6 items-center justify-center text-base">{item.icon}</span>
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+        <div className="absolute bottom-6 left-4 right-4 rounded-xl bg-slate-50 p-4">
+          <p className="text-xs font-semibold text-slate-700">Faculty access</p>
+          <p className="mt-1 text-xs text-slate-500">Manage your assigned Exams, Courses and learning materials.</p>
+        </div>
+      </aside>
+
+      <main className="min-h-screen pt-[72px] md:pl-[248px]">
+        <div className="border-b border-slate-200 bg-white px-4 py-3 md:hidden">
+          <nav className="flex gap-2 overflow-x-auto">
+            {navigation.map((item) => (
+              <Link key={item.label} href={item.href} className={`whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold ${(item.href === "/faculty/dashboard" ? pathname === item.href : pathname.startsWith(item.href)) ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-100"}`}>{item.label}</Link>
+            ))}
+          </nav>
+        </div>
+        {children}
+      </main>
+    </div>
+  );
 }
 
 function FacultyLayoutFallback() {
