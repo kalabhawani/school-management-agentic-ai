@@ -1,5 +1,5 @@
-
 import { API_CONFIG } from '@/constants/config';
+import { tokenService } from '@/services/token.service';
 
 interface ApiOptions {
   method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
@@ -18,6 +18,9 @@ export async function studentApi<T>(
   );
 
   try {
+    const accessToken =
+      options.token ?? await tokenService.getAccessToken();
+
     const response = await fetch(
       `${API_CONFIG.BASE_URL}${endpoint}`,
       {
@@ -27,8 +30,8 @@ export async function studentApi<T>(
           ...(options.body !== undefined
             ? { 'Content-Type': 'application/json' }
             : {}),
-          ...(options.token
-            ? { Authorization: `Bearer ${options.token}` }
+          ...(accessToken
+            ? { Authorization: `Bearer ${accessToken}` }
             : {}),
         },
         credentials: 'include',
