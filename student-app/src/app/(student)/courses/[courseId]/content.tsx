@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, FlatList, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { Directory, File, Paths } from 'expo-file-system';
@@ -121,12 +121,20 @@ export default function CourseContentScreen() {
             pdfLoading || !pdfData ? (
               <ActivityIndicator color="#791A27" style={{ marginTop: 30 }} />
             ) : (
-              <WebView
-                style={s.pdf}
-                originWhitelist={['*']}
-                source={{ html: '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0;background:#eee}#pages{padding:8px}canvas{display:block;max-width:100%;height:auto;margin:0 auto 12px;background:white}</style></head><body><div id="pages"></div><script type="module">import * as pdfjsLib from "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs";pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs";const raw=atob("__PDF_BASE64__");const data=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)data[i]=raw.charCodeAt(i);const pdf=await pdfjsLib.getDocument({data}).promise;const root=document.getElementById("pages");for(let n=1;n<=pdf.numPages;n++){const page=await pdf.getPage(n);const viewport=page.getViewport({scale:1.4});const canvas=document.createElement("canvas");const context=canvas.getContext("2d");canvas.width=viewport.width;canvas.height=viewport.height;root.appendChild(canvas);await page.render({canvasContext:context,viewport}).promise;}</script></body></html>'.replace("__PDF_BASE64__", pdfData) }}
-                onError={() => setError('Unable to display this PDF. Please try downloading it.')}
-              />
+              Platform.OS === 'web' ? (
+                React.createElement('iframe', {
+                  title: selected?.title || 'PDF document',
+                  src: `data:application/pdf;base64,${pdfData}`,
+                  style: { width: '100%', height: '100%', minHeight: '420px', border: 0, backgroundColor: '#E5E5E5' },
+                })
+              ) : (
+                <WebView
+                  style={s.pdf}
+                  originWhitelist={['*']}
+                  source={{ html: '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0;background:#eee}#pages{padding:8px}canvas{display:block;max-width:100%;height:auto;margin:0 auto 12px;background:white}</style></head><body><div id="pages"></div><script type="module">import * as pdfjsLib from "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs";pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs";const raw=atob("__PDF_BASE64__");const data=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)data[i]=raw.charCodeAt(i);const pdf=await pdfjsLib.getDocument({data}).promise;const root=document.getElementById("pages");for(let n=1;n<=pdf.numPages;n++){const page=await pdf.getPage(n);const viewport=page.getViewport({scale:1.4});const canvas=document.createElement("canvas");const context=canvas.getContext("2d");canvas.width=viewport.width;canvas.height=viewport.height;root.appendChild(canvas);await page.render({canvasContext:context,viewport}).promise;}</script></body></html>'.replace("__PDF_BASE64__", pdfData) }}
+                  onError={() => setError('Unable to display this PDF. Please try downloading it.')}
+                />
+              )
             )
           ) : (
             <VideoMaterial url={contentUrl} />
