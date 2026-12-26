@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { getCurrentUser, getCourses, getFacultyDirectory, getFacultyCourses } from "@/services/admin-course.service";
+import { getCourses, getFacultyDirectory, getFacultyCourses } from "@/services/admin-course.service";
+import { getCurrentUser } from "@/services/auth.service";
 import type { Course } from "@/types/course";
 import type { FacultyDirectoryResponse, AdminFacultyCourse } from "@/services/admin-course.service";
 
@@ -68,7 +69,7 @@ export default function ManageCoursesPage() {
           return (
             <section key={exam.id} className="overflow-hidden rounded-xl bg-white shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
-                <div><h2 className="font-semibold text-slate-900">{exam.title}</h2><p className="mt-1 text-xs text-slate-500">{examCourses.length} Courses · {exam.is_published ? "Published" : "Draft"}</p></div>
+                <div><h2 className="font-semibold text-slate-900">{exam.title}</h2><p className="mt-1 text-xs text-slate-500">{examCourses.length} Courses · {exam.status === "PUBLISHED" ? "Published" : "Draft"}</p></div>
                 <Link href="/dashboard/courses" className="text-sm font-semibold text-blue-600 hover:underline">Edit Exam</Link>
               </div>
               {examCourses.length === 0 ? <p className="p-5 text-sm text-slate-500">No faculty Courses assigned to this Exam yet.</p> : (
