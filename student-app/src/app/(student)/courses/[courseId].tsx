@@ -43,6 +43,7 @@ export default function CourseDetailsScreen() {
       </View>
       {isPurchased ? (
         <View style={s.purchased}><Text style={s.purchasedText}>✓ COURSE PURCHASED & ACTIVE</Text></View>
+        <TouchableOpacity style={s.contentButton} onPress={() => router.push({ pathname: '/(student)/courses/[courseId]/content', params: { courseId } })}><Text style={s.contentButtonText}>View Course Content</Text></TouchableOpacity>
       ) : (
         <View style={s.actions}>
           <TouchableOpacity style={s.secondary} onPress={() => router.push({ pathname: '/(student)/courses/[courseId]/details', params: { courseId } })}><Text style={s.secondaryText}>View Details</Text></TouchableOpacity>
@@ -65,6 +66,6 @@ const s = StyleSheet.create({
   price: { color: '#791A27', fontSize: 23, fontWeight: '900' }, muted: { color: '#666', fontSize: 14 },
   actions: { marginHorizontal: 20, gap: 10 }, secondary: { borderWidth: 1, borderColor: '#791A27', borderRadius: 9, padding: 15, alignItems: 'center' },
   secondaryText: { color: '#791A27', fontWeight: '800' }, primary: { backgroundColor: '#791A27', borderRadius: 9, padding: 16, alignItems: 'center' },
-  primaryText: { color: '#FFF', fontWeight: '900' }, purchased: { marginHorizontal: 20, padding: 15, borderRadius: 9, backgroundColor: '#E7F5EC', alignItems: 'center' }, purchasedText: { color: '#18733B', fontWeight: '900' }, link: { color: '#791A27', fontWeight: '800', margin: 18 },
+  primaryText: { color: '#FFF', fontWeight: '900' }, purchased: { marginHorizontal: 20, padding: 15, borderRadius: 9, backgroundColor: '#E7F5EC', alignItems: 'center' }, purchasedText: { color: '#18733B', fontWeight: '900' }, contentButton: { marginHorizontal: 20, marginTop: 12, backgroundColor: '#791A27', borderRadius: 9, padding: 16, alignItems: 'center' }, contentButtonText: { color: '#FFF', fontWeight: '900' }, link: { color: '#791A27', fontWeight: '800', margin: 18 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }, error: { color: '#B42318' },
 });
