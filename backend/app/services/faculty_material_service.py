@@ -18,6 +18,7 @@ from app.database.models import (
     CourseBatch,
     CourseMaterial,
     CourseMaterialStatus,
+    CourseBatchStatus,
 )
 
 ALLOWED_MATERIAL_TYPES = {
@@ -101,6 +102,15 @@ def upload_batch_material(
         batch_id,
         faculty_id,
     )
+
+    if batch.status not in {
+        CourseBatchStatus.DRAFT,
+        CourseBatchStatus.CHANGES_REQUESTED,
+        CourseBatchStatus.REJECTED,
+    }:
+        raise ValueError(
+            "Materials can only be changed while the course is a draft or returned for changes"
+        )
 
     if len(content) > COURSE_MATERIAL_MAX_FILE_SIZE:
         raise ValueError("Uploaded file exceeds the maximum size")
