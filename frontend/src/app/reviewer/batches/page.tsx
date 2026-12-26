@@ -13,7 +13,6 @@ import {
 import type { ReviewerUser } from "@/types/reviewer";
 
 import PendingBatchList from "@/components/reviewer/PendingBatchList";
-import CourseMaterialReview from "@/components/reviewer/CourseMaterialReview";
 
 export default function ReviewerBatchesPage() {
   const router = useRouter();
@@ -130,7 +129,6 @@ export default function ReviewerBatchesPage() {
         </div>
 
         <PendingBatchList />
-        <CourseMaterialReview />
       </section>
     </main>
   );
