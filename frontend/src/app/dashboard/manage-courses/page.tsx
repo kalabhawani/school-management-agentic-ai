@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { getCourses, getFacultyDirectory, getFacultyCourses } from "@/services/admin-course.service";
 import { getCurrentUser } from "@/services/auth.service";
 import type { Course } from "@/types/course";
-import type { FacultyDirectoryResponse, AdminFacultyCourse } from "@/services/admin-course.service";
+import type { AdminFacultyCourse } from "@/services/admin-course.service";
 
 interface RowCourse extends AdminFacultyCourse { faculty_email: string; }
 
