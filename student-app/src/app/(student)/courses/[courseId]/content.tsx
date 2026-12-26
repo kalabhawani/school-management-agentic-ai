@@ -58,6 +58,7 @@ export default function CourseContentScreen() {
       const safeName = selected.original_filename.replace(/[^a-zA-Z0-9._-]/g, '_');
       const file = await File.downloadFileAsync(contentUrl, downloads, { idempotent: true });
       const namedFile = new File(downloads, safeName);
+      if (namedFile.exists) namedFile.delete();
       if (file.uri !== namedFile.uri) {
         file.move(namedFile);
       }
