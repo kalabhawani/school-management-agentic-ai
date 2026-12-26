@@ -67,6 +67,7 @@ def list_exam_course_catalog(db: Session, exam_id: UUID) -> list[tuple]:
         .filter(
             CourseBatch.course_id == exam_id,
             CourseBatch.status == CourseBatchStatus.APPROVED,
+            CourseBatch.student_visible.is_(True),
             Course.status == "PUBLISHED",
         )
         .order_by(CourseBatch.created_at.desc())
@@ -89,7 +90,10 @@ def list_student_accessible_courses(db: Session, student_id: UUID) -> list[tuple
         .filter(
             CourseBatch.status == CourseBatchStatus.APPROVED,
             Course.status == "PUBLISHED",
-            or_(CourseBatch.price == 0, BatchPurchase.id.isnot(None)),
+            or_(
+                and_(CourseBatch.student_visible.is_(True), CourseBatch.price == 0),
+                BatchPurchase.id.isnot(None),
+            ),
         )
         .distinct()
         .order_by(CourseBatch.created_at.desc())
@@ -97,7 +101,7 @@ def list_student_accessible_courses(db: Session, student_id: UUID) -> list[tuple
     )
 
 
-def get_student_course_detail(db: Session, course_id: UUID) -> tuple:
+def get_student_course_detail(db: Session, course_id: UUID, student_id: UUID | None = None) -> tuple:
     row = (
         db.query(CourseBatch, Course.title, Course.thumbnail_url, FacultyProfile.full_name)
         .join(Course, Course.id == CourseBatch.course_id)
@@ -106,6 +110,14 @@ def get_student_course_detail(db: Session, course_id: UUID) -> tuple:
             CourseBatch.id == course_id,
             CourseBatch.status == CourseBatchStatus.APPROVED,
             Course.status == "PUBLISHED",
+            or_(
+                CourseBatch.student_visible.is_(True),
+                db.query(BatchPurchase.id).filter(
+                    BatchPurchase.batch_id == CourseBatch.id,
+                    BatchPurchase.student_id == student_id,
+                    BatchPurchase.status == BatchPurchaseStatus.CONFIRMED,
+                ).exists(),
+            ),
         )
         .first()
     )
@@ -171,7 +183,7 @@ def purchase_student_course(db: Session, student_id: UUID, course_id: UUID) -> B
 
 
 def list_student_demo_materials(db: Session, student_id: UUID, course_id: UUID) -> list[CourseMaterial]:
-    course, _, _, _ = get_student_course_detail(db, course_id)
+    course, _, _, _ = get_student_course_detail(db, course_id, student_id)
     purchase = db.query(BatchPurchase.id).filter(
         BatchPurchase.student_id == student_id,
         BatchPurchase.batch_id == course_id,
