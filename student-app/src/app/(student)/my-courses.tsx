@@ -1,2 +1,79 @@
-import {useEffect,useState} from 'react';import {ActivityIndicator,FlatList,RefreshControl,StyleSheet,Text,View} from 'react-native';import {StudentHeader} from '@/components/student/student-header';import {studentCourseService} from '@/services/course.service';import type {CourseResponse} from '@/types/course';
-export default function MyCoursesScreen(){const [rows,setRows]=useState<CourseResponse[]>([]);const [loading,setLoading]=useState(true);const [refreshing,setRefreshing]=useState(false);const load=async(r=false)=>{try{r?setRefreshing(true):setLoading(true);setRows(await studentCourseService.getCourses());}catch{setRows([]);}finally{setLoading(false);setRefreshing(false);}};useEffect(()=>{void load();},[]);return <View style={s.page}><StudentHeader/><View style={s.heading}><Text style={s.title}>My Courses</Text><Text style={s.sub}>Explore learning options by Exam</Text></View>{loading?<ActivityIndicator color="#791A27" style={{marginTop:30}}/>:<FlatList data={rows} keyExtractor={x=>x.id} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={()=>void load(true)}/>} contentContainerStyle={s.list} ListEmptyComponent={<Text style={s.empty}>Your courses will appear here when available.</Text>} renderItem={({item})=><View style={s.card}><Text style={s.icon}>📘</Text><View style={{flex:1}}><Text style={s.name}>{item.title}</Text><Text style={s.meta}>{item.category} • {Number(item.price)===0?'FREE':'₹'+item.price}</Text></View><Text style={s.arrow}>›</Text></View>}/>}</View>};const s=StyleSheet.create({page:{flex:1,backgroundColor:'#F2F2F2'},heading:{padding:18},title:{fontSize:25,fontWeight:'800',color:'#222'},sub:{fontSize:13,color:'#777',marginTop:5},list:{paddingHorizontal:16,paddingBottom:24},card:{backgroundColor:'#FFF',borderRadius:10,padding:14,marginBottom:12,flexDirection:'row',alignItems:'center',borderWidth:1,borderColor:'#E8DADD'},icon:{fontSize:24,marginRight:13},name:{fontSize:15,fontWeight:'800',color:'#222'},meta:{fontSize:12,color:'#777',marginTop:5},arrow:{fontSize:26,color:'#791A27'},empty:{textAlign:'center',color:'#777',marginTop:40}});
+import { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { StudentHeader } from '@/components/student/student-header';
+import { studentCourseService } from '@/services/course.service';
+import type { StudentCourseCatalogItem } from '@/types/course';
+
+export default function MyCoursesScreen() {
+  const [courses, setCourses] = useState<StudentCourseCatalogItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async (refresh = false) => {
+    try {
+      refresh ? setRefreshing(true) : setLoading(true);
+      setError(null);
+      setCourses(await studentCourseService.getMyCourses());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load My Courses.');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  return (
+    <View style={s.page}>
+      <StudentHeader />
+      <View style={s.heading}>
+        <Text style={s.title}>My Courses</Text>
+        <Text style={s.sub}>Your free and purchased Courses.</Text>
+      </View>
+      {loading ? (
+        <ActivityIndicator color="#791A27" style={{ marginTop: 30 }} />
+      ) : error ? (
+        <Text style={s.empty}>{error}</Text>
+      ) : (
+        <FlatList
+          data={courses}
+          keyExtractor={(item) => item.id}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} />}
+          contentContainerStyle={s.list}
+          ListEmptyComponent={<Text style={s.empty}>You don't have any accessible Courses yet.</Text>}
+          renderItem={({ item }) => (
+            <View style={s.card}>
+              <Text style={s.name}>{item.name}</Text>
+              <Text style={s.exam}>{item.exam_title}</Text>
+              <Text style={s.faculty}>Faculty: {item.faculty_name || 'Academy Faculty'}</Text>
+              <Text style={s.price}>{Number(item.price) === 0 ? 'FREE' : `₹${item.price}`}</Text>
+            </View>
+          )}
+        />
+      )}
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  page: { flex: 1, backgroundColor: '#F2F2F2' },
+  heading: { padding: 18 },
+  title: { fontSize: 25, fontWeight: '800', color: '#222' },
+  sub: { fontSize: 13, color: '#777', marginTop: 5 },
+  list: { paddingHorizontal: 16, paddingBottom: 24 },
+  card: { backgroundColor: '#FFF', borderRadius: 10, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: '#E8DADD' },
+  name: { fontSize: 16, fontWeight: '800', color: '#222' },
+  exam: { fontSize: 13, color: '#791A27', marginTop: 6 },
+  faculty: { fontSize: 12, color: '#777', marginTop: 6 },
+  price: { fontSize: 13, color: '#791A27', fontWeight: '800', marginTop: 8 },
+  empty: { textAlign: 'center', color: '#777', marginTop: 35, padding: 20 },
+});
