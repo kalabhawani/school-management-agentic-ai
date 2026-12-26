@@ -149,8 +149,7 @@ export default function DashboardPage() {
             </h2>
 
             <p className="mt-2 text-sm text-slate-500">
-              Create faculty accounts, review applications,
-              and manage faculty approvals.
+              Review faculty applications and manage faculty accounts.
             </p>
           </div>
 
@@ -188,24 +187,6 @@ export default function DashboardPage() {
                 className="mt-5 inline-block rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-indigo-700"
               >
                 Manage Faculty
-              </Link>
-            </div>
-
-            <div className="mb-6 rounded-xl border border-green-200 bg-green-50 p-6">
-              <h3 className="text-lg font-semibold text-slate-900">
-                Create Faculty Account
-              </h3>
-
-              <p className="mt-2 text-sm text-slate-600">
-                Create faculty login credentials using their
-                email and an initial password.
-              </p>
-
-              <Link
-                href="/dashboard/faculty/create"
-                className="mt-5 inline-block rounded-lg bg-green-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-green-700"
-              >
-                Create Faculty
               </Link>
             </div>
 
