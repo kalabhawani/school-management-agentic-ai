@@ -1,0 +1,1 @@
+import {StudentComingSoon} from '@/components/student/student-coming-soon';export default function ChatScreen(){return <StudentComingSoon title="Student Chat" icon="💬" description="Connect with faculty and get learning support. This feature is coming soon."/>;}
