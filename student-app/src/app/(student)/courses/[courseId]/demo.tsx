@@ -19,7 +19,7 @@ export default function CourseDemoScreen() {
   const openMaterial = async (item: StudentDemoMaterial) => {
     const url = item.content_url.startsWith('http')
       ? item.content_url
-      : `${(process.env.EXPO_PUBLIC_API_URL || '').replace(/\\/+$/, '')}${item.content_url}`;
+      : \`\${(process.env.EXPO_PUBLIC_API_URL || '').replace(/\/+$/, '')}\${item.content_url}\`;
     if (!url) {
       setError('The demo content URL is not configured.');
       return;
