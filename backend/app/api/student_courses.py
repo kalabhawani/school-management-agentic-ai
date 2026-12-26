@@ -136,7 +136,7 @@ def list_catalog_course_demo_materials(
                 "material_id": str(item.id),
                 "type": "student_demo_preview",
                 "iat": datetime.now(UTC),
-                "exp": datetime.now(UTC) + timedelta(minutes=5),
+                "exp": datetime.now(UTC) + timedelta(hours=24),
             },
             JWT_SECRET_KEY,
             algorithm=JWT_ALGORITHM,
