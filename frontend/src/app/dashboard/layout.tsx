@@ -2,20 +2,19 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { getCurrentUser, logout } from "@/services/auth.service";
 import type { User } from "@/types/auth";
 
 const navigation = [
   { label: "Dashboard", href: "/dashboard", icon: "▦" },
   { label: "Manage Faculty", href: "/dashboard/faculty", icon: "♙" },
-  { label: "Manage Courses", href: "/dashboard/faculty", icon: "▤" },
+  { label: "Manage Courses", href: "/dashboard/manage-courses", icon: "▤" },
   { label: "Manage Exams", href: "/dashboard/courses", icon: "⌂" },
   { label: "Reviews", href: "/reviewer/dashboard", icon: "✓" },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [checking, setChecking] = useState(true);
@@ -70,13 +69,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <p className="mb-3 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">Main menu</p>
         <nav className="space-y-1">
           {navigation.map((item) => {
-            const active = item.href === "/dashboard"
-              ? pathname === "/dashboard"
-              : item.label === "Reviews"
-                ? pathname.startsWith("/reviewer/")
-                : pathname === item.href || pathname.startsWith(item.href + "/");
             return (
-              <Link key={item.label} href={item.href} className={`flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium transition ${active ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}>
+              <Link key={item.label} href={item.href} className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900">
                 <span className="flex h-6 w-6 items-center justify-center text-base">{item.icon}</span>
                 {item.label}
               </Link>
@@ -94,7 +88,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <div className="border-b border-slate-200 bg-white px-4 py-3 md:hidden">
           <nav className="flex gap-2 overflow-x-auto">
             {navigation.map((item) => (
-              <Link key={item.label} href={item.href} className={`whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold ${pathname === item.href ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-100"}`}>{item.label}</Link>
+              <Link key={item.label} href={item.href} className="whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100">{item.label}</Link>
             ))}
           </nav>
         </div>
