@@ -181,8 +181,12 @@ export default function AdminFacultyPage() {
                       {directory.items.map((faculty) => (
                         <tr key={faculty.faculty_id}>
                           <td className="px-5 py-4">
-                            <p className="font-semibold text-slate-900">{faculty.profile?.full_name || "Profile not submitted"}</p>
-                            <p className="mt-1 text-xs text-slate-500">{faculty.faculty_email}</p>
+                            <p className="font-semibold text-slate-900">{faculty.profile?.full_name || faculty.faculty_email}</p>
+                            {faculty.profile?.full_name ? (
+                              <p className="mt-1 text-xs text-slate-500">{faculty.faculty_email}</p>
+                            ) : (
+                              <p className="mt-1 text-xs text-amber-700">Name not added yet</p>
+                            )}
                           </td>
                           <td className="px-5 py-4">
                             <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusClass(faculty.profile_status)}`}>
