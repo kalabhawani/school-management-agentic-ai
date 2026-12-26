@@ -240,3 +240,27 @@ export function facultyApiRequest<T>(
 ): Promise<T> {
   return executeApiRequest<T>(path, options, "faculty");
 }
+
+
+export async function reviewerApiFileRequest(path: string): Promise<Blob> {
+  const headers = new Headers();
+  if (reviewerAccessToken) {
+    headers.set("Authorization", `Bearer ${reviewerAccessToken}`);
+  }
+  let response = await fetch(`${API_BASE_URL}${path}`, {
+    headers,
+    credentials: "include",
+  });
+  if (response.status === 401 && await refreshAccessToken("reviewer")) {
+    headers.set("Authorization", `Bearer ${reviewerAccessToken}`);
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      headers,
+      credentials: "include",
+    });
+  }
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    throw new Error(error.detail || `API error: ${response.status}`);
+  }
+  return response.blob();
+}
