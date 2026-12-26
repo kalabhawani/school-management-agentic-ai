@@ -8,8 +8,8 @@ import { studentCourseService } from '@/services/course.service';
 import type { StudentCourseDetail } from '@/types/course';
 
 export default function CourseDetailsScreen() {
-  const { courseId, purchased } = useLocalSearchParams<{ courseId: string; purchased?: string }>();
-  const isPurchased = purchased === 'true';
+  const { courseId } = useLocalSearchParams<{ courseId: string }>();
+  const [isPurchased, setIsPurchased] = useState(false);
   const [course, setCourse] = useState<StudentCourseDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -17,8 +17,15 @@ export default function CourseDetailsScreen() {
   useEffect(() => {
     let active = true;
     if (!courseId) return;
-    studentCourseService.getCourseDetail(courseId)
-      .then((result) => { if (active) setCourse(result); })
+    Promise.all([
+      studentCourseService.getCourseDetail(courseId),
+      studentCourseService.getMyCourses(),
+    ])
+      .then(([result, myCourses]) => {
+        if (!active) return;
+        setCourse(result);
+        setIsPurchased(myCourses.some((item) => item.id === courseId));
+      })
       .catch((err: unknown) => { if (active) setError(err instanceof Error ? err.message : 'Unable to load Course.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
