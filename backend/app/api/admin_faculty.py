@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -12,6 +14,7 @@ from app.schemas.admin_faculty import (
     FacultyDirectoryItem,
     FacultyDirectoryResponse,
 )
+from app.schemas.admin_faculty_courses import AdminFacultyCourseItem
 from app.services import admin_faculty_service
 
 router = APIRouter(
@@ -106,3 +109,57 @@ def get_faculty_directory(
         rejected=counts["REJECTED"],
         items=items,
     )
+
+
+@router.get(
+    "/{faculty_id}/courses",
+    response_model=list[AdminFacultyCourseItem],
+)
+def get_faculty_courses(
+    faculty_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    faculty = db.get(User, faculty_id)
+    if faculty is None or faculty.role != "FACULTY":
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Faculty account not found",
+        )
+
+    rows = admin_faculty_service.list_faculty_courses(db, faculty_id)
+    return [
+        AdminFacultyCourseItem(
+            id=course.id,
+            exam_id=course.course_id,
+            exam_title=exam_title,
+            name=course.name,
+            description=course.description,
+            schedule=course.schedule,
+            duration=course.duration,
+            price=course.price,
+            status=course.status,
+            created_at=course.created_at,
+            updated_at=course.updated_at,
+            materials_count=materials_count,
+        )
+        for course, exam_title, materials_count in rows
+    ]
+
+
+@router.delete(
+    "/{faculty_id}",
+    response_model=FacultyCreateResponse,
+)
+def deactivate_faculty(
+    faculty_id: __import__("uuid").UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        return admin_faculty_service.deactivate_faculty(db, faculty_id)
+    except ValueError as error:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(error),
+        ) from error
