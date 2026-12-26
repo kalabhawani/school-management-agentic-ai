@@ -30,6 +30,8 @@ export default function CourseContentScreen() {
   const [selected, setSelected] = useState<StudentDemoMaterial | null>(null);
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
+  const [pdfData, setPdfData] = useState<string | null>(null);
+  const [pdfLoading, setPdfLoading] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -76,6 +78,28 @@ export default function CourseContentScreen() {
 
   const isPdf = selected?.content_type.toLowerCase().includes('pdf');
 
+  useEffect(() => {
+    let active = true;
+    setPdfData(null);
+    if (!selected || !selected.content_type.toLowerCase().includes('pdf') || !contentUrl) return;
+    setPdfLoading(true);
+    fetch(contentUrl)
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Unable to load this PDF.');
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        let binary = '';
+        const chunkSize = 0x8000;
+        for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+          binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+        }
+        return btoa(binary);
+      })
+      .then((base64) => { if (active) setPdfData(base64); })
+      .catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : 'Unable to display this PDF.'); })
+      .finally(() => { if (active) setPdfLoading(false); });
+    return () => { active = false; };
+  }, [selected, contentUrl]);
+
   return (
     <View style={s.page}>
       <TouchableOpacity onPress={() => selected ? setSelected(null) : router.back()}>
@@ -93,14 +117,16 @@ export default function CourseContentScreen() {
             </TouchableOpacity>
           </View>
           {isPdf ? (
-            <WebView
-              style={s.pdf}
-              originWhitelist={['*']}
-              source={{ uri: `https://mozilla.github.io/pdf.js/web/viewer.html?file=${encodeURIComponent(contentUrl)}` }}
-              startInLoadingState
-              renderLoading={() => <ActivityIndicator color="#791A27" style={{ marginTop: 30 }} />}
-              onError={() => setError('Unable to display this PDF. Please try downloading it.')}
-            />
+            pdfLoading || !pdfData ? (
+              <ActivityIndicator color="#791A27" style={{ marginTop: 30 }} />
+            ) : (
+              <WebView
+                style={s.pdf}
+                originWhitelist={['*']}
+                source={{ html: '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0;background:#eee}#pages{padding:8px}canvas{display:block;max-width:100%;height:auto;margin:0 auto 12px;background:white}</style></head><body><div id="pages"></div><script type="module">import * as pdfjsLib from "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs";pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs";const raw=atob("__PDF_BASE64__");const data=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)data[i]=raw.charCodeAt(i);const pdf=await pdfjsLib.getDocument({data}).promise;const root=document.getElementById("pages");for(let n=1;n<=pdf.numPages;n++){const page=await pdf.getPage(n);const viewport=page.getViewport({scale:1.4});const canvas=document.createElement("canvas");const context=canvas.getContext("2d");canvas.width=viewport.width;canvas.height=viewport.height;root.appendChild(canvas);await page.render({canvasContext:context,viewport}).promise;}</script></body></html>'.replace("__PDF_BASE64__", pdfData) }}
+                onError={() => setError('Unable to display this PDF. Please try downloading it.')}
+              />
+            )
           ) : (
             <VideoMaterial url={contentUrl} />
           )}
