@@ -1,4 +1,3 @@
-
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
 if (!API_URL) {
@@ -20,4 +19,8 @@ export const AUTH_ENDPOINTS = {
 export const COURSE_ENDPOINTS = {
   LIST: '/api/student/courses',
   DETAIL: (id: string) => `/api/student/courses/${id}`,
+  MATERIALS: (id: string) => `/api/student/courses/${id}/materials`,
+  MATERIAL: (id: string) => `/api/student/materials/${id}`,
+  MATERIAL_CONTENT: (id: string) =>
+    `/api/student/materials/${id}/content`,
 } as const;
