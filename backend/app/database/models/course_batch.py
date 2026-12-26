@@ -57,7 +57,12 @@ class CourseBatch(Base):
         default=Decimal("0.00"),
         server_default="0.00",
     )
-    student_visible: Mapped[bool] = mapped_column(\n        default=True,\n        server_default=\"true\",\n        nullable=False,\n    )\n    status: Mapped[CourseBatchStatus] = mapped_column(
+    student_visible: Mapped[bool] = mapped_column(
+        default=True,
+        server_default="true",
+        nullable=False,
+    )
+    status: Mapped[CourseBatchStatus] = mapped_column(
         Enum(
             CourseBatchStatus,
             name="course_status",
