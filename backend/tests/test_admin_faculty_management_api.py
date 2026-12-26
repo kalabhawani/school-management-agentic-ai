@@ -11,10 +11,10 @@ from app.database.models import (
     CourseBatch,
     CourseBatchStatus,
     FacultyProfile,
-    FacultyProfileStatus,
     RefreshToken,
     User,
 )
+from app.database.models.faculty_profile import FacultyProfileStatus
 from app.main import app
 
 
