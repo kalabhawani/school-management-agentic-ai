@@ -147,7 +147,7 @@ function FacultyLayoutContent({
       ? "Upload Materials"
       : pathname === "/faculty/profile"
         ? "My Profile"
-        : "Dashboard";
+        : "Faculty Dashboard";
 
   return (
     <div className="min-h-screen bg-slate-100">
