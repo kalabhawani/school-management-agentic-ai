@@ -1,5 +1,5 @@
 import { COURSE_ENDPOINTS } from '@/constants/config';
-import { studentApi, isConnectivityError } from '@/services/api';
+import { studentApi, isConnectivityError, StudentApiError } from '@/services/api';
 import { catalogCacheService } from '@/services/catalog-cache.service';
 import { tokenService } from '@/services/token.service';
 import type {
@@ -16,7 +16,7 @@ interface CatalogVersionResponse {
 
 async function getStudentToken(): Promise<string> {
   const token = await tokenService.getAccessToken();
-  if (!token) throw new Error('Your student session has expired. Please log in again.');
+  if (!token) throw new StudentApiError(503, 'The server is unreachable and no online token is available.');
   return token;
 }
 
@@ -124,7 +124,7 @@ export const studentCourseService = {
     });
   },
   async getDemoMaterials(courseId: string): Promise<StudentDemoMaterial[]> {
-    return studentApi<StudentDemoMaterial[]>(COURSE_ENDPOINTS.MATERIALS(courseId), { token: await getStudentToken() });
+    return this.syncDemoMaterials(courseId);
   },
   async getMaterialContent(courseId: string, materialId: string): Promise<{ url: string; token: string }> {
     return {
