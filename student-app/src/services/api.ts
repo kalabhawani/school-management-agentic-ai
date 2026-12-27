@@ -11,23 +11,37 @@ interface RefreshResponse {
   access_token: string;
 }
 
+export class StudentApiError extends Error {
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'StudentApiError';
+    this.status = status;
+  }
+}
+
+export function isConnectivityError(error: unknown): boolean {
+  if (error instanceof StudentApiError) return [502, 503, 504].includes(error.status);
+  if (error instanceof TypeError) return true;
+  return error instanceof Error && error.name === 'AbortError';
+}
+
 let refreshInFlight: Promise<string | null> | null = null;
 
 async function refreshStudentAccessToken(): Promise<string | null> {
   if (!refreshInFlight) {
     refreshInFlight = (async () => {
       try {
-        const response = await fetch(
-          `${API_CONFIG.BASE_URL}${AUTH_ENDPOINTS.REFRESH}`,
-          {
-            method: 'POST',
-            headers: { Accept: 'application/json' },
-            credentials: 'include',
-          },
-        );
+        const response = await fetch(`${API_CONFIG.BASE_URL}${AUTH_ENDPOINTS.REFRESH}`, {
+          method: 'POST',
+          headers: { Accept: 'application/json' },
+          credentials: 'include',
+        });
         const data = await response.json().catch(() => null) as RefreshResponse | null;
         if (!response.ok || !data?.access_token) {
-          await tokenService.removeAccessToken();
+          if (response.status === 401 || response.status === 403) {
+            await tokenService.removeAccessToken();
+          }
           return null;
         }
         await tokenService.setAccessToken(data.access_token);
@@ -89,7 +103,7 @@ export async function studentApi<T>(
       await tokenService.removeAccessToken();
     }
     const detail = (result.data as { detail?: string } | null)?.detail;
-    throw new Error(detail ?? `API request failed (${result.response.status})`);
+    throw new StudentApiError(result.response.status, detail ?? `API request failed (${result.response.status})`);
   }
 
   return result.data as T;
