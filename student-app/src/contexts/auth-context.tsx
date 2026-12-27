@@ -75,6 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await studentAuthService.logout(token ?? undefined);
     } finally {
       await tokenService.removeAccessToken();
+      await catalogCacheService.clearAll().catch(() => undefined);
       setStudent(null);
     }
   };
