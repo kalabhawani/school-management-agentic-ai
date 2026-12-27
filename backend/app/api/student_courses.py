@@ -4,12 +4,13 @@ from uuid import UUID
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import FileResponse
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.config import JWT_ALGORITHM, JWT_SECRET_KEY
 from app.core.student_security import get_current_student
 from app.database.connection import get_db
-from app.database.models import Course, Student
+from app.database.models import Course, CourseBatch, CourseBatchStatus, Student
 from app.schemas.course import CourseResponse
 from app.schemas.student_course_catalog import (
     StudentCourseCatalogItem,
@@ -22,6 +23,33 @@ from app.services import course_service, student_course_service
 from app.services.student_course_service import AlreadyEnrolledError
 
 router = APIRouter(prefix="/api/student/courses", tags=["Student Courses"])
+
+
+@router.get("/catalog/version")
+def get_student_catalog_version(
+    db: Session = Depends(get_db),
+    current_student: Student = Depends(get_current_student),
+):
+    """Return a lightweight version for the published Exam/Course catalogue."""
+    exam_count, exam_updated_at = db.query(
+        func.count(Course.id), func.max(Course.updated_at)
+    ).filter(Course.status == "PUBLISHED").one()
+
+    course_count, course_updated_at = db.query(
+        func.count(CourseBatch.id), func.max(CourseBatch.updated_at)
+    ).join(Course, Course.id == CourseBatch.course_id).filter(
+        Course.status == "PUBLISHED",
+        CourseBatch.status == CourseBatchStatus.APPROVED,
+        CourseBatch.student_visible.is_(True),
+    ).one()
+
+    version_parts = (
+        str(exam_count),
+        exam_updated_at.isoformat() if exam_updated_at else "",
+        str(course_count),
+        course_updated_at.isoformat() if course_updated_at else "",
+    )
+    return {"catalog_version": "|".join(version_parts)}
 
 
 def _catalog_response(rows: list[tuple]) -> list[StudentCourseCatalogItem]:
