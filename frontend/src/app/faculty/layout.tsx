@@ -127,7 +127,7 @@ function FacultyLayoutContent({
     { label: "Dashboard", href: "/faculty/dashboard", icon: "▦" },
     { label: "My Profile", href: "/faculty/profile", icon: "♙" },
     { label: "My Courses", href: "/faculty/courses", icon: "▤" },
-    { label: "Upload Materials", href: "/faculty/courses", icon: "⇧" },
+    { label: "Upload Materials", href: "/faculty/materials", icon: "⇧" },
   ];
 
   async function handleLogout() {
@@ -143,9 +143,11 @@ function FacultyLayoutContent({
 
   const pageTitle = pathname.startsWith("/faculty/courses")
     ? "My Courses"
-    : pathname === "/faculty/profile"
-      ? "My Profile"
-      : "Dashboard";
+    : pathname.startsWith("/faculty/materials")
+      ? "Upload Materials"
+      : pathname === "/faculty/profile"
+        ? "My Profile"
+        : "Dashboard";
 
   return (
     <div className="min-h-screen bg-slate-100">
