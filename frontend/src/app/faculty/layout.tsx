@@ -64,6 +64,8 @@ function FacultyLayoutContent({
 
   const [authState, setAuthState] =
     useState<AuthState | null>(null);
+  const [coursesExpanded, setCoursesExpanded] =
+    useState(pathname.startsWith("/faculty/courses"));
 
   const isLoginRoute = pathname === "/faculty/login";
 
@@ -126,7 +128,6 @@ function FacultyLayoutContent({
   const navigation = [
     { label: "Dashboard", href: "/faculty/dashboard", icon: "▦" },
     { label: "My Profile", href: "/faculty/profile", icon: "♙" },
-    { label: "My Courses", href: "/faculty/courses", icon: "▤" },
     { label: "Upload Materials", href: "/faculty/materials", icon: "⇧" },
   ];
 
@@ -169,12 +170,42 @@ function FacultyLayoutContent({
       <aside className="fixed bottom-0 left-0 top-[72px] z-20 hidden w-[248px] border-r border-slate-200 bg-white px-4 py-6 md:block">
         <p className="mb-3 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">Faculty menu</p>
         <nav className="space-y-1">
-          {navigation.map((item) => {
-            const active = item.href === "/faculty/dashboard"
-              ? pathname === item.href
-              : item.href === "/faculty/courses"
-                ? pathname.startsWith(item.href)
-                : pathname === item.href;
+          {navigation.slice(0, 2).map((item) => {
+            const active = pathname === item.href;
+            return (
+              <Link key={item.label} href={item.href} className={`flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium transition ${active ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}>
+                <span className="flex h-6 w-6 items-center justify-center text-base">{item.icon}</span>
+                {item.label}
+              </Link>
+            );
+          })}
+          <div>
+            <button
+              type="button"
+              onClick={() => setCoursesExpanded((expanded) => !expanded)}
+              aria-expanded={coursesExpanded}
+              aria-controls="faculty-courses-submenu"
+              className={`flex w-full items-center justify-between rounded-lg px-3 py-3 text-left text-sm font-medium transition ${pathname.startsWith("/faculty/courses") ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}
+            >
+              <span className="flex items-center gap-3">
+                <span className="flex h-6 w-6 items-center justify-center text-base">▤</span>
+                My Courses
+              </span>
+              <span className={`text-xs transition-transform ${coursesExpanded ? "rotate-180" : ""}`}>⌄</span>
+            </button>
+            {coursesExpanded && (
+              <div id="faculty-courses-submenu" className="ml-9 mt-1 border-l border-slate-200 pl-3">
+                <Link
+                  href="/faculty/courses"
+                  className={`block rounded-lg px-3 py-2 text-sm font-medium transition ${pathname.startsWith("/faculty/courses") ? "bg-blue-50 text-blue-700" : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"}`}
+                >
+                  Manage Courses
+                </Link>
+              </div>
+            )}
+          </div>
+          {navigation.slice(2).map((item) => {
+            const active = pathname === item.href;
             return (
               <Link key={item.label} href={item.href} className={`flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium transition ${active ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}>
                 <span className="flex h-6 w-6 items-center justify-center text-base">{item.icon}</span>
