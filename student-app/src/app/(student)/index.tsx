@@ -36,6 +36,7 @@ export default function StudentHomeScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async (refresh = false) => {
+    let hasCachedData = false;
     try {
       if (refresh) setRefreshing(true);
       setError(null);
@@ -43,6 +44,7 @@ export default function StudentHomeScreen() {
       if (!refresh) {
         const cachedExams = await studentCourseService.getCachedExams();
         if (cachedExams) {
+          hasCachedData = true;
           setExams(cachedExams);
           setLoading(false);
         }
@@ -51,14 +53,14 @@ export default function StudentHomeScreen() {
       const latestExams = await studentCourseService.syncExams(refresh);
       setExams(latestExams);
     } catch (err) {
-      if (exams.length === 0) {
+      if (!hasCachedData) {
         setError(err instanceof Error ? err.message : 'Unable to load Exams');
       }
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [exams.length]);
+  }, []);
 
   useEffect(() => { void load(); }, [load]);
 
