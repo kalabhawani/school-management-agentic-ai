@@ -10,6 +10,7 @@ import {
 
 import { studentAuthService } from '@/services/auth.service';
 import { tokenService } from '@/services/token.service';
+import { catalogCacheService } from '@/services/catalog-cache.service';
 import type {
   StudentLoginRequest,
   StudentResponse,
@@ -46,6 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setStudent(profile);
     } catch {
       await tokenService.removeAccessToken();
+      await catalogCacheService.clearAll().catch(() => undefined);
       setStudent(null);
     } finally {
       setIsLoading(false);
@@ -59,6 +61,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = async (credentials: StudentLoginRequest) => {
     const response = await studentAuthService.login(credentials);
 
+    // Course and material caches are account-specific. Never reuse another
+    // student's cached access list after a new login.
+    await catalogCacheService.clearAll();
     await tokenService.setAccessToken(response.access_token);
     setStudent(response.student);
   };
