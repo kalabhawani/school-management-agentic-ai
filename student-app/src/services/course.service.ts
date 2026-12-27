@@ -81,7 +81,7 @@ export const studentCourseService = {
         savedAt: Date.now(),
       });
       return courses;
-    } catch (error) {
+    } catch {
       const cached = await this.getCachedMyCourses();
       if (cached) return cached;
       throw error;
@@ -104,7 +104,7 @@ export const studentCourseService = {
         savedAt: Date.now(),
       });
       return materials;
-    } catch (error) {
+    } catch {
       const cached = await this.getCachedDemoMaterials(courseId);
       if (cached) return cached;
       throw error;
