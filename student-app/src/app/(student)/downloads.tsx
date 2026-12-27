@@ -37,14 +37,37 @@ export default function DownloadsScreen() {
       refresh ? setRefreshing(true) : setLoading(true);
       setError(null);
 
-      // The Downloads tab is the free-learning library. /my-courses returns
-      // free Courses as well as purchased Courses, so keep only free Courses.
-      const accessibleCourses: StudentCourseCatalogItem[] = await studentCourseService.getMyCourses();
+      // Restore the student's cached access list first, then sync it in the background.
+      // Downloads intentionally shows free Courses only.
+      const cachedCourses = refresh ? null : await studentCourseService.getCachedMyCourses();
+      if (cachedCourses) {
+        const cachedFreeCourses = cachedCourses.filter((course) => Number(course.price) === 0);
+        const cachedResults = await Promise.allSettled(
+          cachedFreeCourses.map(async (course) => ({
+            course,
+            materials: await studentCourseService.getCachedDemoMaterials(course.id),
+          })),
+        );
+        const cachedRows: DownloadRow[] = [];
+        cachedResults.forEach((result) => {
+          if (result.status !== 'fulfilled' || !result.value.materials) return;
+          result.value.materials.forEach((material) => cachedRows.push({
+            courseId: result.value.course.id,
+            courseName: result.value.course.name,
+            examTitle: result.value.course.exam_title,
+            material,
+          }));
+        });
+        if (cachedRows.length > 0) setRows(cachedRows);
+        setLoading(false);
+      }
+
+      const accessibleCourses: StudentCourseCatalogItem[] = await studentCourseService.syncMyCourses();
       const freeCourses = accessibleCourses.filter((course) => Number(course.price) === 0);
       const materialResults = await Promise.allSettled(
         freeCourses.map(async (course) => ({
           course,
-          materials: await studentCourseService.getDemoMaterials(course.id),
+          materials: await studentCourseService.syncDemoMaterials(course.id),
         })),
       );
 
