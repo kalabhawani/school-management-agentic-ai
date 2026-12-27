@@ -10,12 +10,15 @@ import {
 import { studentAuthService } from '@/services/auth.service';
 import { tokenService } from '@/services/token.service';
 import { catalogCacheService } from '@/services/catalog-cache.service';
+import { offlineSessionService } from '@/services/offline-session.service';
+import { isConnectivityError } from '@/services/api';
 import type { StudentLoginRequest, StudentResponse } from '@/types/auth';
 
 interface AuthContextType {
   student: StudentResponse | null;
   isLoading: boolean;
   isAuthenticated: boolean;
+  isOffline: boolean;
   login: (credentials: StudentLoginRequest) => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -25,6 +28,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [student, setStudent] = useState<StudentResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isOffline, setIsOffline] = useState(false);
 
   const restoreSession = useCallback(async () => {
     try {
@@ -36,10 +40,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       const profile = await studentAuthService.getMe(token);
       await catalogCacheService.setAccountId(profile.id);
+      await offlineSessionService.save(profile);
       setStudent(profile);
-    } catch {
-      await tokenService.removeAccessToken();
-      setStudent(null);
+      setIsOffline(false);
+    } catch (error) {
+      if (isConnectivityError(error)) {
+        const cachedStudent = await offlineSessionService.restore();
+        if (cachedStudent) {
+          await catalogCacheService.setAccountId(cachedStudent.id);
+          setStudent(cachedStudent);
+          setIsOffline(true);
+        } else {
+          setStudent(null);
+          setIsOffline(false);
+        }
+      } else {
+        // An explicit server denial (401/403, inactive account, etc.) must
+        // never be bypassed by an offline session.
+        await tokenService.removeAccessToken();
+        await offlineSessionService.clear();
+        setStudent(null);
+        setIsOffline(false);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -51,10 +73,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = async (credentials: StudentLoginRequest) => {
     const response = await studentAuthService.login(credentials);
-    // Learning cache is retained across logout/login and namespaced by student.
     await catalogCacheService.setAccountId(response.student.id);
     await tokenService.setAccessToken(response.access_token);
+    await offlineSessionService.save(response.student);
     setStudent(response.student);
+    setIsOffline(false);
   };
 
   const logout = async () => {
@@ -62,10 +85,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await studentAuthService.logout(token ?? undefined);
     } finally {
-      // Logout clears credentials only. Cached learning data and downloaded
-      // files are intentionally retained for the same student's next login.
       await tokenService.removeAccessToken();
+      await offlineSessionService.clear();
       setStudent(null);
+      setIsOffline(false);
     }
   };
 
@@ -74,6 +97,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       student,
       isLoading,
       isAuthenticated: student !== null,
+      isOffline,
       login,
       logout,
     }}>
