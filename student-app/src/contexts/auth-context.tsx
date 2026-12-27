@@ -47,7 +47,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setStudent(profile);
     } catch {
       await tokenService.removeAccessToken();
-      await catalogCacheService.clearAll().catch(() => undefined);
+      // Keep the last signed-in student's cache for offline recovery.
+      // A different account's cache is cleared when that account logs in.
       setStudent(null);
     } finally {
       setIsLoading(false);
