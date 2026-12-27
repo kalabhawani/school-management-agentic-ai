@@ -32,17 +32,21 @@ export const catalogCacheService = {
   },
 
   async write<T>(key: string, entry: CatalogCacheEntry<T>): Promise<void> {
-    const raw = JSON.stringify(entry);
-    if (Platform.OS === 'web') {
-      globalThis.localStorage?.setItem(webKey(key), raw);
-      return;
-    }
+    try {
+      const raw = JSON.stringify(entry);
+      if (Platform.OS === 'web') {
+        globalThis.localStorage?.setItem(webKey(key), raw);
+        return;
+      }
 
-    const directory = FileSystem.documentDirectory;
-    if (!directory) throw new Error('Local catalogue storage is unavailable.');
-    const info = await FileSystem.getInfoAsync(directory);
-    if (!info.exists) await FileSystem.makeDirectoryAsync(directory, { intermediates: true });
-    await FileSystem.writeAsStringAsync(nativeUri(key), raw);
+      const directory = FileSystem.documentDirectory;
+      if (!directory) return;
+      const info = await FileSystem.getInfoAsync(directory);
+      if (!info.exists) await FileSystem.makeDirectoryAsync(directory, { intermediates: true });
+      await FileSystem.writeAsStringAsync(nativeUri(key), raw);
+    } catch {
+      // Catalogue loading must still succeed when device storage is unavailable.
+    }
   },
 
   async clearAll(): Promise<void> {
