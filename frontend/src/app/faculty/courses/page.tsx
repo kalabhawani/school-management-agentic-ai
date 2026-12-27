@@ -188,13 +188,7 @@ export default function FacultyCoursesPage() {
         {/* Page Header */}
         <header className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <Link
-              href="/faculty/dashboard"
-              className="text-sm font-medium text-blue-600 hover:underline"
-            >
-              ← Back to Faculty Dashboard
-            </Link>
-
+       
             <h1 className="mt-3 text-2xl font-bold text-slate-900">
               My Assigned Exams
             </h1>
@@ -220,6 +214,7 @@ export default function FacultyCoursesPage() {
             >
               My Profile
             </Link>
+
           </div>
         </header>
 
