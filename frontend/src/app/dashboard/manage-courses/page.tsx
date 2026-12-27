@@ -53,7 +53,7 @@ export default function ManageCoursesPage() {
           <h1 className="text-2xl font-bold text-slate-900">Manage Courses</h1>
           <p className="mt-1 text-sm text-slate-500">All faculty-created Courses grouped against their parent Exams.</p>
         </div>
-        <Link href="/dashboard/courses" className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">Manage Exams</Link>
+        
       </div>
       {error && <p role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-700">{error}</p>}
       <div className="grid gap-4 sm:grid-cols-3">

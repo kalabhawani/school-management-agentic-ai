@@ -114,7 +114,7 @@ export default function AdminFacultyPage() {
       <div className="mx-auto max-w-7xl space-y-6">
         <header className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <Link href="/dashboard" className="text-sm font-medium text-blue-600 hover:underline">← Back to Dashboard</Link>
+            
             <h1 className="mt-3 text-2xl font-bold text-slate-900">Faculty Management</h1>
             <p className="mt-1 text-sm text-slate-500">Faculty accounts, profile status and Courses created by each faculty member.</p>
           </div>

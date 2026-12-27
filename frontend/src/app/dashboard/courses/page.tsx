@@ -170,15 +170,10 @@ export default function AdminCoursesPage() {
 
   return (
     <main className="min-h-screen bg-slate-100 px-4 py-8 md:px-8">
-      <div className="mx-auto max-w-6xl space-y-8">
+      <div className="mx-auto max-w-8xl space-y-8">
         <header className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <Link
-              href="/dashboard"
-              className="text-sm font-medium text-blue-600 hover:underline"
-            >
-              ← Back to Dashboard
-            </Link>
+         
 
             <h1 className="mt-3 text-2xl font-bold text-slate-900">
               Exam Management
