@@ -28,6 +28,7 @@ export default function FacultyDashboardPage() {
   const [batches, setBatches] = useState<CourseBatch[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [facultyName, setFacultyName] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -35,6 +36,10 @@ export default function FacultyDashboardPage() {
     async function loadDashboard() {
       try {
         const profile = await getFacultyProfile();
+
+        if (active) {
+          setFacultyName(profile.full_name);
+        }
 
         if (profile.status !== "APPROVED") {
           router.replace("/faculty/profile");
@@ -139,7 +144,7 @@ export default function FacultyDashboardPage() {
         <header className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-slate-900">
-              Faculty Dashboard
+              {facultyName || "Faculty"}
             </h1>
             <p className="mt-1 text-sm text-slate-500">
               Overview of your assigned courses and batches.
