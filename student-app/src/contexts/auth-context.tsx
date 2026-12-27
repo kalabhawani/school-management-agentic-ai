@@ -1,4 +1,3 @@
-
 import {
   createContext,
   useCallback,
@@ -11,10 +10,7 @@ import {
 import { studentAuthService } from '@/services/auth.service';
 import { tokenService } from '@/services/token.service';
 import { catalogCacheService } from '@/services/catalog-cache.service';
-import type {
-  StudentLoginRequest,
-  StudentResponse,
-} from '@/types/auth';
+import type { StudentLoginRequest, StudentResponse } from '@/types/auth';
 
 interface AuthContextType {
   student: StudentResponse | null;
@@ -24,9 +20,7 @@ interface AuthContextType {
   logout: () => Promise<void>;
 }
 
-const AuthContext = createContext<AuthContextType | undefined>(
-  undefined,
-);
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [student, setStudent] = useState<StudentResponse | null>(null);
@@ -35,20 +29,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const restoreSession = useCallback(async () => {
     try {
       let token = await tokenService.getAccessToken();
-
-      // Web uses the HttpOnly refresh cookie to restore its session.
       if (!token) {
         const refreshed = await studentAuthService.refresh();
         token = refreshed.access_token;
         await tokenService.setAccessToken(token);
       }
-
       const profile = await studentAuthService.getMe(token);
+      await catalogCacheService.setAccountId(profile.id);
       setStudent(profile);
     } catch {
       await tokenService.removeAccessToken();
-      // Keep the last signed-in student's cache for offline recovery.
-      // A different account's cache is cleared when that account logs in.
       setStudent(null);
     } finally {
       setIsLoading(false);
@@ -61,36 +51,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = async (credentials: StudentLoginRequest) => {
     const response = await studentAuthService.login(credentials);
-
-    // Course and material caches are account-specific. Never reuse another
-    // student's cached access list after a new login.
-    await catalogCacheService.clearAll();
+    // Learning cache is retained across logout/login and namespaced by student.
+    await catalogCacheService.setAccountId(response.student.id);
     await tokenService.setAccessToken(response.access_token);
     setStudent(response.student);
   };
 
   const logout = async () => {
     const token = await tokenService.getAccessToken();
-
     try {
       await studentAuthService.logout(token ?? undefined);
     } finally {
+      // Logout clears credentials only. Cached learning data and downloaded
+      // files are intentionally retained for the same student's next login.
       await tokenService.removeAccessToken();
-      await catalogCacheService.clearAll().catch(() => undefined);
       setStudent(null);
     }
   };
 
   return (
-    <AuthContext.Provider
-      value={{
-        student,
-        isLoading,
-        isAuthenticated: student !== null,
-        login,
-        logout,
-      }}
-    >
+    <AuthContext.Provider value={{
+      student,
+      isLoading,
+      isAuthenticated: student !== null,
+      login,
+      logout,
+    }}>
       {children}
     </AuthContext.Provider>
   );
@@ -98,10 +84,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export function useAuth(): AuthContextType {
   const context = useContext(AuthContext);
-
-  if (!context) {
-    throw new Error('useAuth must be used within AuthProvider');
-  }
-
+  if (!context) throw new Error('useAuth must be used within AuthProvider');
   return context;
 }
