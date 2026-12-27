@@ -1,5 +1,6 @@
 import { COURSE_ENDPOINTS } from '@/constants/config';
 import { studentApi } from '@/services/api';
+import { catalogCacheService } from '@/services/catalog-cache.service';
 import { tokenService } from '@/services/token.service';
 import type {
   CourseResponse,
@@ -9,13 +10,54 @@ import type {
   StudentDemoMaterial,
 } from '@/types/course';
 
+interface CatalogVersionResponse {
+  catalog_version: string;
+}
+
 async function getStudentToken(): Promise<string> {
   const token = await tokenService.getAccessToken();
   if (!token) throw new Error('Your student session has expired. Please log in again.');
   return token;
 }
 
+async function getCatalogVersion(): Promise<string> {
+  const response = await studentApi<CatalogVersionResponse>(COURSE_ENDPOINTS.CATALOG_VERSION, {
+    token: await getStudentToken(),
+  });
+  return response.catalog_version;
+}
+
+async function syncCatalog<T>(
+  key: string,
+  fetchLatest: () => Promise<T>,
+  force = false,
+): Promise<T> {
+  const version = await getCatalogVersion();
+  const cached = await catalogCacheService.read<T>(key);
+  if (!force && cached?.version === version) return cached.data;
+
+  const data = await fetchLatest();
+  await catalogCacheService.write(key, { version, data, savedAt: Date.now() });
+  return data;
+}
+
 export const studentCourseService = {
+  async getCachedExams(): Promise<CourseResponse[] | null> {
+    return (await catalogCacheService.read<CourseResponse[]>('exams'))?.data ?? null;
+  },
+  async syncExams(force = false): Promise<CourseResponse[]> {
+    return syncCatalog('exams', async () => studentApi<CourseResponse[]>(COURSE_ENDPOINTS.LIST, {
+      token: await getStudentToken(),
+    }), force);
+  },
+  async getCachedExamCourses(examId: string): Promise<StudentCourseCatalogItem[] | null> {
+    return (await catalogCacheService.read<StudentCourseCatalogItem[]>(`courses-${examId}`))?.data ?? null;
+  },
+  async syncExamCourses(examId: string, force = false): Promise<StudentCourseCatalogItem[]> {
+    return syncCatalog(`courses-${examId}`, async () => studentApi<StudentCourseCatalogItem[]>(
+      COURSE_ENDPOINTS.CATALOG(examId), { token: await getStudentToken() },
+    ), force);
+  },
   async getCourses(): Promise<CourseResponse[]> {
     return studentApi<CourseResponse[]>(COURSE_ENDPOINTS.LIST, { token: await getStudentToken() });
   },
@@ -33,8 +75,7 @@ export const studentCourseService = {
   },
   async purchaseCourse(courseId: string): Promise<StudentCoursePurchase> {
     return studentApi<StudentCoursePurchase>(COURSE_ENDPOINTS.PURCHASE(courseId), {
-      method: 'POST',
-      token: await getStudentToken(),
+      method: 'POST', token: await getStudentToken(),
     });
   },
   async getDemoMaterials(courseId: string): Promise<StudentDemoMaterial[]> {
