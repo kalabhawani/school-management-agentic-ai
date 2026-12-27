@@ -1,5 +1,5 @@
 import { COURSE_ENDPOINTS } from '@/constants/config';
-import { studentApi } from '@/services/api';
+import { studentApi, isConnectivityError } from '@/services/api';
 import { catalogCacheService } from '@/services/catalog-cache.service';
 import { tokenService } from '@/services/token.service';
 import type {
@@ -32,13 +32,18 @@ async function syncCatalog<T>(
   fetchLatest: () => Promise<T>,
   force = false,
 ): Promise<T> {
-  const version = await getCatalogVersion();
   const cached = await catalogCacheService.read<T>(key);
-  if (!force && cached?.version === version) return cached.data;
+  try {
+    const version = await getCatalogVersion();
+    if (!force && cached?.version === version) return cached.data;
 
-  const data = await fetchLatest();
-  await catalogCacheService.write(key, { version, data, savedAt: Date.now() });
-  return data;
+    const data = await fetchLatest();
+    await catalogCacheService.write(key, { version, data, savedAt: Date.now() });
+    return data;
+  } catch (error) {
+    if (isConnectivityError(error) && cached) return cached.data;
+    throw error;
+  }
 }
 
 export const studentCourseService = {
@@ -83,7 +88,7 @@ export const studentCourseService = {
       return courses;
     } catch (error) {
       const cached = await this.getCachedMyCourses();
-      if (cached) return cached;
+      if (isConnectivityError(error) && cached) return cached;
       throw error;
     }
   },
@@ -106,7 +111,7 @@ export const studentCourseService = {
       return materials;
     } catch (error) {
       const cached = await this.getCachedDemoMaterials(courseId);
-      if (cached) return cached;
+      if (isConnectivityError(error) && cached) return cached;
       throw error;
     }
   },
