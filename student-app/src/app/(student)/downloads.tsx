@@ -33,6 +33,7 @@ export default function DownloadsScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async (refresh = false) => {
+    let hasCachedRows = false;
     try {
       refresh ? setRefreshing(true) : setLoading(true);
       setError(null);
@@ -58,7 +59,10 @@ export default function DownloadsScreen() {
             material,
           }));
         });
-        if (cachedRows.length > 0) setRows(cachedRows);
+        if (cachedRows.length > 0) {
+          hasCachedRows = true;
+          setRows(cachedRows);
+        }
         setLoading(false);
       }
 
@@ -89,7 +93,7 @@ export default function DownloadsScreen() {
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load free learning materials.');
-      setRows([]);
+      if (!hasCachedRows) setRows([]);
     } finally {
       setLoading(false);
       setRefreshing(false);
