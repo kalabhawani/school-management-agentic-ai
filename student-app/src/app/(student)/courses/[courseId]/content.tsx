@@ -25,7 +25,7 @@ function VideoMaterial({ url }: { url: string }) {
 }
 
 export default function CourseContentScreen() {
-  const { courseId } = useLocalSearchParams<{ courseId: string }>();
+  const { courseId, materialId } = useLocalSearchParams<{ courseId: string; materialId?: string }>();
   const [items, setItems] = useState<StudentDemoMaterial[]>([]);
   const [selected, setSelected] = useState<StudentDemoMaterial | null>(null);
   const [loading, setLoading] = useState(true);
@@ -37,11 +37,15 @@ export default function CourseContentScreen() {
   useEffect(() => {
     let active = true;
     studentCourseService.getDemoMaterials(courseId)
-      .then((data) => { if (active) setItems(data); })
+      .then((data) => {
+        if (!active) return;
+        setItems(data);
+        if (materialId) setSelected(data.find((item) => item.id === materialId) ?? null);
+      })
       .catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : 'Unable to load course content.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [courseId]);
+  }, [courseId, materialId]);
 
   const contentUrl = useMemo(() => {
     if (!selected?.content_url) return '';
