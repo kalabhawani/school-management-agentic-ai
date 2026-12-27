@@ -16,17 +16,29 @@ export default function CoursesScreen() {
 
   const loadCourses = useCallback(async (refresh = false) => {
     try {
-      refresh ? setRefreshing(true) : setLoading(true);
+      if (refresh) setRefreshing(true);
       setError(null);
       if (!examId) throw new Error('Please select an Exam first.');
-      setCourses(await studentCourseService.getExamCourses(examId));
+
+      if (!refresh) {
+        const cachedCourses = await studentCourseService.getCachedExamCourses(examId);
+        if (cachedCourses) {
+          setCourses(cachedCourses);
+          setLoading(false);
+        }
+      }
+
+      const latestCourses = await studentCourseService.syncExamCourses(examId, refresh);
+      setCourses(latestCourses);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load Courses.');
+      if (courses.length === 0) {
+        setError(err instanceof Error ? err.message : 'Unable to load Courses.');
+      }
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [examId]);
+  }, [examId, courses.length]);
 
   useEffect(() => { void loadCourses(); }, [loadCourses]);
 
