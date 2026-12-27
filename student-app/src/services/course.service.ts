@@ -67,8 +67,48 @@ export const studentCourseService = {
   async getExamCourses(examId: string): Promise<StudentCourseCatalogItem[]> {
     return studentApi<StudentCourseCatalogItem[]>(COURSE_ENDPOINTS.CATALOG(examId), { token: await getStudentToken() });
   },
+  async getCachedMyCourses(): Promise<StudentCourseCatalogItem[] | null> {
+    return (await catalogCacheService.read<StudentCourseCatalogItem[]>('my-courses'))?.data ?? null;
+  },
+  async syncMyCourses(): Promise<StudentCourseCatalogItem[]> {
+    try {
+      const courses = await studentApi<StudentCourseCatalogItem[]>(COURSE_ENDPOINTS.MY_COURSES, {
+        token: await getStudentToken(),
+      });
+      await catalogCacheService.write('my-courses', {
+        version: 'student-access',
+        data: courses,
+        savedAt: Date.now(),
+      });
+      return courses;
+    } catch (error) {
+      const cached = await this.getCachedMyCourses();
+      if (cached) return cached;
+      throw error;
+    }
+  },
   async getMyCourses(): Promise<StudentCourseCatalogItem[]> {
-    return studentApi<StudentCourseCatalogItem[]>(COURSE_ENDPOINTS.MY_COURSES, { token: await getStudentToken() });
+    return this.syncMyCourses();
+  },
+  async getCachedDemoMaterials(courseId: string): Promise<StudentDemoMaterial[] | null> {
+    return (await catalogCacheService.read<StudentDemoMaterial[]>(`materials-${courseId}`))?.data ?? null;
+  },
+  async syncDemoMaterials(courseId: string): Promise<StudentDemoMaterial[]> {
+    try {
+      const materials = await studentApi<StudentDemoMaterial[]>(COURSE_ENDPOINTS.MATERIALS(courseId), {
+        token: await getStudentToken(),
+      });
+      await catalogCacheService.write(`materials-${courseId}`, {
+        version: 'student-access',
+        data: materials,
+        savedAt: Date.now(),
+      });
+      return materials;
+    } catch (error) {
+      const cached = await this.getCachedDemoMaterials(courseId);
+      if (cached) return cached;
+      throw error;
+    }
   },
   async getCourseDetail(courseId: string): Promise<StudentCourseDetail> {
     return studentApi<StudentCourseDetail>(COURSE_ENDPOINTS.CATALOG_DETAIL(courseId), { token: await getStudentToken() });
