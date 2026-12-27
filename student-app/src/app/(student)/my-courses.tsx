@@ -15,12 +15,26 @@ export default function MyCoursesScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async (refresh = false) => {
+    let hasCachedData = false;
     try {
-      refresh ? setRefreshing(true) : setLoading(true);
+      if (refresh) setRefreshing(true);
       setError(null);
-      setCourses(await studentCourseService.getMyCourses());
+
+      if (!refresh) {
+        const cached = await studentCourseService.getCachedMyCourses();
+        if (cached) {
+          hasCachedData = true;
+          setCourses(cached);
+          setLoading(false);
+        }
+      }
+
+      const latest = await studentCourseService.syncMyCourses();
+      setCourses(latest);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load My Courses.');
+      if (!hasCachedData) {
+        setError(err instanceof Error ? err.message : 'Unable to load My Courses.');
+      }
     } finally {
       setLoading(false);
       setRefreshing(false);
