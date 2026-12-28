@@ -11,19 +11,36 @@ export default function DemoPaymentScreen() {
   const [course, setCourse] = useState<StudentCourseDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [paying, setPaying] = useState(false);
+  const [online, setOnline] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
     let active = true;
-    studentCourseService.getCourseDetail(courseId)
-      .then((item) => { if (active) setCourse(item); })
-      .catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : 'Unable to load Course.'); })
-      .finally(() => { if (active) setLoading(false); });
+    const load = async () => {
+      const cached = await studentCourseService.getCachedCourseDetail(courseId);
+      if (active && cached) { setCourse(cached); setLoading(false); }
+      try {
+        const latest = await studentCourseService.syncCourseDetail(courseId);
+        if (active) { setCourse(latest); setOnline(true); setError(''); }
+      } catch (e) {
+        if (active) {
+          setOnline(false);
+          if (!cached) setError(e instanceof Error ? e.message : 'Unable to load Course.');
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void load();
     return () => { active = false; };
   }, [courseId]);
 
   const confirmPayment = async () => {
     try {
+      if (!online) {
+        Alert.alert('Internet connection required', 'Checkout details are available offline, but payment and purchase confirmation require a connection to the Training Academy server.');
+        return;
+      }
       setPaying(true);
       await studentCourseService.purchaseCourse(courseId);
       Alert.alert('Payment successful', 'Your demo payment is complete and the Course is now active.', [
@@ -69,7 +86,8 @@ export default function DemoPaymentScreen() {
           </View>
         </View>
       </View>
-      <TouchableOpacity style={[s.payButton, paying && s.disabled]} disabled={paying} onPress={() => void confirmPayment()}>
+      {!online && <View style={s.offlineNotice}><Text style={s.offlineText}>Offline mode: checkout is available to view. Reconnect to continue with payment.</Text></View>}
+      <TouchableOpacity style={[s.payButton, (!online || paying) && s.disabled]} disabled={!online || paying} onPress={() => void confirmPayment()}>
         <Text style={s.payText}>{paying ? 'Processing…' : `Pay ${Number(course.price) === 0 ? '₹0' : `₹${course.price}`}`}</Text>
       </TouchableOpacity>
       <Text style={s.footer}>Simulation only · Actual payment integration will be added later.</Text>
@@ -86,5 +104,5 @@ const s = StyleSheet.create({
   card:{backgroundColor:'#FFF',padding:17,borderRadius:12,marginTop:16},cardHeading:{fontSize:17,fontWeight:'900',color:'#222',marginBottom:8},
   label:{color:'#777',fontSize:12,fontWeight:'700',marginTop:12},field:{borderWidth:1,borderColor:'#E1E1E1',backgroundColor:'#FAFAFA',borderRadius:8,padding:13,marginTop:6},fieldText:{color:'#222',fontSize:15,fontWeight:'700',letterSpacing:0.5},
   inline:{flexDirection:'row',gap:12},half:{flex:1},payButton:{backgroundColor:'#791A27',padding:17,borderRadius:10,alignItems:'center',marginTop:20},payText:{color:'#FFF',fontWeight:'900',fontSize:16},disabled:{opacity:0.6},
-  footer:{color:'#888',fontSize:11,textAlign:'center',marginTop:13,lineHeight:17},
+  footer:{color:'#888',fontSize:11,textAlign:'center',marginTop:13,lineHeight:17},offlineNotice:{backgroundColor:'#FFF4D6',padding:12,borderRadius:9,marginTop:16},offlineText:{color:'#765F2B',fontSize:12,lineHeight:18},
 });

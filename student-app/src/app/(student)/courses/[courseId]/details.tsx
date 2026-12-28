@@ -11,8 +11,17 @@ export default function CourseInformationScreen() {
   const [error, setError] = useState('');
   useEffect(() => {
     let active = true;
-    studentCourseService.getCourseDetail(courseId).then((item) => { if (active) setCourse(item); })
-      .catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : 'Unable to load details.'); });
+    const load = async () => {
+      const cached = await studentCourseService.getCachedCourseDetail(courseId);
+      if (active && cached) setCourse(cached);
+      try {
+        const latest = await studentCourseService.syncCourseDetail(courseId);
+        if (active) { setCourse(latest); setError(''); }
+      } catch (e) {
+        if (active && !cached) setError(e instanceof Error ? e.message : 'Unable to load details.');
+      }
+    };
+    void load();
     return () => { active = false; };
   }, [courseId]);
   if (error) return <View style={s.center}><Text>{error}</Text></View>;

@@ -17,17 +17,28 @@ export default function CourseDetailsScreen() {
   useEffect(() => {
     let active = true;
     if (!courseId) return;
-    Promise.all([
-      studentCourseService.getCourseDetail(courseId),
-      studentCourseService.getMyCourses(),
-    ])
-      .then(([result, myCourses]) => {
+    const load = async () => {
+      try {
+        const cached = await studentCourseService.getCachedCourseDetail(courseId);
+        if (active && cached) {
+          setCourse(cached);
+          setLoading(false);
+        }
+        const [result, myCourses] = await Promise.all([
+          studentCourseService.syncCourseDetail(courseId),
+          studentCourseService.getMyCourses(),
+        ]);
         if (!active) return;
         setCourse(result);
         setIsPurchased(myCourses.some((item) => item.id === courseId));
-      })
-      .catch((err: unknown) => { if (active) setError(err instanceof Error ? err.message : 'Unable to load Course.'); })
-      .finally(() => { if (active) setLoading(false); });
+        setError(null);
+      } catch (err) {
+        if (active && !course) setError(err instanceof Error ? err.message : 'Unable to load Course.');
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void load();
     return () => { active = false; };
   }, [courseId]);
 

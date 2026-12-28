@@ -11,9 +11,19 @@ export default function CourseDemoScreen() {
   const [error, setError] = useState('');
   useEffect(() => {
     let active = true;
-    studentCourseService.getDemoMaterials(courseId).then((data) => { if (active) setItems(data); })
-      .catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : 'Unable to load demo content.'); })
-      .finally(() => { if (active) setLoading(false); });
+    const load = async () => {
+      const cached = await studentCourseService.getCachedDemoMaterials(courseId);
+      if (active && cached) { setItems(cached); setLoading(false); }
+      try {
+        const latest = await studentCourseService.syncDemoMaterials(courseId);
+        if (active) { setItems(latest); setError(''); }
+      } catch (e) {
+        if (active && !cached) setError(e instanceof Error ? e.message : 'Unable to load demo content.');
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void load();
     return () => { active = false; };
   }, [courseId]);
   const openMaterial = async (item: StudentDemoMaterial) => {

@@ -115,8 +115,16 @@ export const studentCourseService = {
       throw error;
     }
   },
+  async getCachedCourseDetail(courseId: string): Promise<StudentCourseDetail | null> {
+    return (await catalogCacheService.read<StudentCourseDetail>(`course-detail-${courseId}`))?.data ?? null;
+  },
+  async syncCourseDetail(courseId: string, force = false): Promise<StudentCourseDetail> {
+    return syncCatalog(`course-detail-${courseId}`, async () => studentApi<StudentCourseDetail>(
+      COURSE_ENDPOINTS.CATALOG_DETAIL(courseId), { token: await getStudentToken() },
+    ), force);
+  },
   async getCourseDetail(courseId: string): Promise<StudentCourseDetail> {
-    return studentApi<StudentCourseDetail>(COURSE_ENDPOINTS.CATALOG_DETAIL(courseId), { token: await getStudentToken() });
+    return this.syncCourseDetail(courseId);
   },
   async purchaseCourse(courseId: string): Promise<StudentCoursePurchase> {
     return studentApi<StudentCoursePurchase>(COURSE_ENDPOINTS.PURCHASE(courseId), {
