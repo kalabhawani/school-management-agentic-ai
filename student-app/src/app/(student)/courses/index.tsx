@@ -21,13 +21,11 @@ export default function CoursesScreen() {
       setError(null);
       if (!examId) throw new Error('Please select an Exam first.');
 
-      if (!refresh) {
-        const cachedCourses = await studentCourseService.getCachedExamCourses(examId);
-        if (cachedCourses) {
-          hasCachedData = true;
-          setCourses(cachedCourses);
-          setLoading(false);
-        }
+      const cachedCourses = await studentCourseService.getCachedExamCourses(examId);
+      if (cachedCourses !== null) {
+        hasCachedData = true;
+        setCourses(cachedCourses);
+        setLoading(false);
       }
 
       const latestCourses = await studentCourseService.syncExamCourses(examId, refresh);

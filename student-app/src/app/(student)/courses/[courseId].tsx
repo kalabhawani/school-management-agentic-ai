@@ -8,8 +8,8 @@ import { studentCourseService } from '@/services/course.service';
 import type { StudentCourseDetail } from '@/types/course';
 
 export default function CourseDetailsScreen() {
-  const { courseId } = useLocalSearchParams<{ courseId: string }>();
-  const [isPurchased, setIsPurchased] = useState(false);
+  const { courseId, purchased } = useLocalSearchParams<{ courseId: string; purchased?: string }>();
+  const [isPurchased, setIsPurchased] = useState(purchased === 'true');
   const [course, setCourse] = useState<StudentCourseDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -18,25 +18,29 @@ export default function CourseDetailsScreen() {
     let active = true;
     if (!courseId) return;
     const load = async () => {
-      try {
-        const cached = await studentCourseService.getCachedCourseDetail(courseId);
-        if (active && cached) {
-          setCourse(cached);
-          setLoading(false);
+      const [cachedCourse, cachedPurchases] = await Promise.all([
+        studentCourseService.getCachedCourseDetail(courseId),
+        studentCourseService.getCachedMyCourses(),
+      ]);
+      if (!active) return;
+      if (cachedCourse) { setCourse(cachedCourse); setLoading(false); }
+      if (cachedPurchases) setIsPurchased(cachedPurchases.some((item) => item.id === courseId));
+      // Refresh independently: My Courses failure must not block Course details.
+      const refreshCourse = async () => {
+        try {
+          const latest = await studentCourseService.syncCourseDetail(courseId);
+          if (active) { setCourse(latest); setError(null); }
+        } catch (err) {
+          if (active && !cachedCourse) setError(err instanceof Error ? err.message : 'Unable to load Course.');
         }
-        const [result, myCourses] = await Promise.all([
-          studentCourseService.syncCourseDetail(courseId),
-          studentCourseService.getMyCourses(),
-        ]);
-        if (!active) return;
-        setCourse(result);
-        setIsPurchased(myCourses.some((item) => item.id === courseId));
-        setError(null);
-      } catch (err) {
-        if (active && !course) setError(err instanceof Error ? err.message : 'Unable to load Course.');
-      } finally {
-        if (active) setLoading(false);
-      }
+      };
+      const refreshPurchases = async () => {
+        try {
+          const latest = await studentCourseService.syncMyCourses();
+          if (active) setIsPurchased(latest.some((item) => item.id === courseId));
+        } catch { /* Preserve cached purchase status when refresh fails. */ }
+      };
+      await Promise.all([refreshCourse(), refreshPurchases()]);
     };
     void load();
     return () => { active = false; };

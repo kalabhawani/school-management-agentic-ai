@@ -20,7 +20,7 @@ export default function DemoPaymentScreen() {
       const cached = await studentCourseService.getCachedCourseDetail(courseId);
       if (active && cached) { setCourse(cached); setLoading(false); }
       try {
-        const latest = await studentCourseService.syncCourseDetail(courseId);
+        const latest = await studentCourseService.getCourseDetailOnline(courseId);
         if (active) { setCourse(latest); setOnline(true); setError(''); }
       } catch (e) {
         if (active) {

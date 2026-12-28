@@ -20,13 +20,11 @@ export default function MyCoursesScreen() {
       if (refresh) setRefreshing(true);
       setError(null);
 
-      if (!refresh) {
-        const cached = await studentCourseService.getCachedMyCourses();
-        if (cached) {
-          hasCachedData = true;
-          setCourses(cached);
-          setLoading(false);
-        }
+      const cached = await studentCourseService.getCachedMyCourses();
+      if (cached !== null) {
+        hasCachedData = true;
+        setCourses(cached);
+        setLoading(false);
       }
 
       const latest = await studentCourseService.syncMyCourses();

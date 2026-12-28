@@ -27,6 +27,10 @@ async function getCatalogVersion(): Promise<string> {
   return response.catalog_version;
 }
 
+function canUseCachedFallback(error: unknown): boolean {
+  return isConnectivityError(error) || (error instanceof StudentApiError && error.status >= 500);
+}
+
 async function syncCatalog<T>(
   key: string,
   fetchLatest: () => Promise<T>,
@@ -41,7 +45,7 @@ async function syncCatalog<T>(
     await catalogCacheService.write(key, { version, data, savedAt: Date.now() });
     return data;
   } catch (error) {
-    if (isConnectivityError(error) && cached) return cached.data;
+    if (canUseCachedFallback(error) && cached) return cached.data;
     throw error;
   }
 }
@@ -88,7 +92,7 @@ export const studentCourseService = {
       return courses;
     } catch (error) {
       const cached = await this.getCachedMyCourses();
-      if (isConnectivityError(error) && cached) return cached;
+      if (canUseCachedFallback(error) && cached) return cached;
       throw error;
     }
   },
@@ -111,7 +115,7 @@ export const studentCourseService = {
       return materials;
     } catch (error) {
       const cached = await this.getCachedDemoMaterials(courseId);
-      if (isConnectivityError(error) && cached) return cached;
+      if (canUseCachedFallback(error) && cached) return cached;
       throw error;
     }
   },
@@ -125,6 +129,18 @@ export const studentCourseService = {
   },
   async getCourseDetail(courseId: string): Promise<StudentCourseDetail> {
     return this.syncCourseDetail(courseId);
+  },
+  // Bypass cached fallback: checkout is enabled only after a fresh server response.
+  async getCourseDetailOnline(courseId: string): Promise<StudentCourseDetail> {
+    const detail = await studentApi<StudentCourseDetail>(
+      COURSE_ENDPOINTS.CATALOG_DETAIL(courseId), { token: await getStudentToken() },
+    );
+    await catalogCacheService.write(`course-detail-${courseId}`, {
+      version: 'student-access',
+      data: detail,
+      savedAt: Date.now(),
+    });
+    return detail;
   },
   async purchaseCourse(courseId: string): Promise<StudentCoursePurchase> {
     return studentApi<StudentCoursePurchase>(COURSE_ENDPOINTS.PURCHASE(courseId), {

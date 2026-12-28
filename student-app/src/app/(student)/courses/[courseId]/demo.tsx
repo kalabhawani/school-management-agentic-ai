@@ -43,7 +43,9 @@ export default function CourseDemoScreen() {
   return <View style={s.page}>
     <TouchableOpacity onPress={() => router.back()}><Text style={s.link}>← Back to Course</Text></TouchableOpacity>
     <Text style={s.title}>Course Demo</Text><Text style={s.subtitle}>Approved sample PDFs and videos shared by faculty.</Text>
-    {loading ? <ActivityIndicator color="#791A27" style={{marginTop:30}} /> : error ? <Text style={s.empty}>{error}</Text> : (
+    {loading && items.length === 0 ? <ActivityIndicator color="#791A27" style={{marginTop:30}} /> : items.length === 0 ? <Text style={s.empty}>{error || 'No approved demo PDF or video is available for this Course yet.'}</Text> : (
+      <>
+      {!!error && <Text style={s.empty}>{error}</Text>}
       <FlatList data={items} keyExtractor={(item) => item.id} contentContainerStyle={s.list}
         ListEmptyComponent={<Text style={s.empty}>No approved demo PDF or video is available for this Course yet.</Text>}
         renderItem={({item}) => <TouchableOpacity style={s.card} onPress={() => void openMaterial(item)}>
@@ -53,6 +55,7 @@ export default function CourseDemoScreen() {
           <Text style={s.open}>Open demo content →</Text>
         </TouchableOpacity>}
       />
+      </>
     )}
   </View>;
 }

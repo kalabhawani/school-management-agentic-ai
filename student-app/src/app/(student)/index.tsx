@@ -41,13 +41,11 @@ export default function StudentHomeScreen() {
       if (refresh) setRefreshing(true);
       setError(null);
 
-      if (!refresh) {
-        const cachedExams = await studentCourseService.getCachedExams();
-        if (cachedExams) {
-          hasCachedData = true;
-          setExams(cachedExams);
-          setLoading(false);
-        }
+      const cachedExams = await studentCourseService.getCachedExams();
+      if (cachedExams !== null) {
+        hasCachedData = true;
+        setExams(cachedExams);
+        setLoading(false);
       }
 
       const latestExams = await studentCourseService.syncExams(refresh);
