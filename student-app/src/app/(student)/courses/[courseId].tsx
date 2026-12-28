@@ -32,6 +32,8 @@ export default function CourseDetailsScreen() {
           if (active) { setCourse(latest); setError(null); }
         } catch (err) {
           if (active && !cachedCourse) setError(err instanceof Error ? err.message : 'Unable to load Course.');
+        } finally {
+          if (active) setLoading(false);
         }
       };
       const refreshPurchases = async () => {
