@@ -17,10 +17,6 @@ from app.database.models import (
     Enrollment,
     FacultyProfile,
 )
-from app.services.course_service import (
-    get_published_course,
-    get_published_courses,
-)
 
 
 class StudentCourseError(Exception):
@@ -103,7 +99,13 @@ def list_student_accessible_courses(db: Session, student_id: UUID) -> list[tuple
 
 def get_student_course_detail(db: Session, course_id: UUID, student_id: UUID | None = None) -> tuple:
     row = (
-        db.query(CourseBatch, Course.title, Course.thumbnail_url, FacultyProfile.full_name)
+        db.query(
+            CourseBatch,
+            Course.title,
+            Course.thumbnail_url,
+            Course.banner_url,
+            FacultyProfile.full_name,
+        )
         .join(Course, Course.id == CourseBatch.course_id)
         .outerjoin(FacultyProfile, FacultyProfile.user_id == CourseBatch.faculty_id)
         .filter(
@@ -183,7 +185,7 @@ def purchase_student_course(db: Session, student_id: UUID, course_id: UUID) -> B
 
 
 def list_student_demo_materials(db: Session, student_id: UUID, course_id: UUID) -> list[CourseMaterial]:
-    course, _, _, _ = get_student_course_detail(db, course_id, student_id)
+    course, _, _, _, _ = get_student_course_detail(db, course_id, student_id)
     purchase = db.query(BatchPurchase.id).filter(
         BatchPurchase.student_id == student_id,
         BatchPurchase.batch_id == course_id,
