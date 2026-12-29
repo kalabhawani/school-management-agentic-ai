@@ -47,6 +47,10 @@ class Course(Base):
         String(2048),
         nullable=True,
     )
+    banner_url: Mapped[str | None] = mapped_column(
+        String(2048),
+        nullable=True,
+    )
     status: Mapped[str] = mapped_column(
         String(20),
         nullable=False,
