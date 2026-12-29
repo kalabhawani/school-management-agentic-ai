@@ -17,6 +17,11 @@ def test_exam_catalogue_and_faculty_courses_use_distinct_tables():
     assert CourseBatch.__tablename__ == "courses"
 
 
+def test_exam_banner_url_is_optional():
+    assert "banner_url" in Course.__table__.c
+    assert Course.__table__.c.banner_url.nullable is True
+
+
 def test_course_purchase_table_and_enum_names():
     assert BatchPurchase.__tablename__ == "course_purchases"
     assert BatchPurchase.__table__.c.status.type.name == (
