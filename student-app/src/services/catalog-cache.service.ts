@@ -52,6 +52,23 @@ export const catalogCacheService = {
     const directory = FileSystem.documentDirectory;
     if (!directory) return;
     const files = await FileSystem.readDirectoryAsync(directory).catch(() => []);
+    // Repair files created by the previous migration bug, which appended .json twice.
+    for (const filename of files.filter(
+      (name) => name.startsWith(CACHE_PREFIX) && name.endsWith('.json.json'),
+    )) {
+      const oldUri = `${directory}${filename}`;
+      const newUri = `${directory}${filename.slice(0, -5)}`;
+      try {
+        const targetInfo = await FileSystem.getInfoAsync(newUri);
+        if (!targetInfo.exists) {
+          const value = await FileSystem.readAsStringAsync(oldUri);
+          await FileSystem.writeAsStringAsync(newUri, value);
+        }
+        await FileSystem.deleteAsync(oldUri, { idempotent: true });
+      } catch {
+        // Keep the original file if repair fails.
+      }
+    }
     for (const filename of files.filter(
       (name) => name.startsWith(CACHE_PREFIX) && !name.startsWith(`${CACHE_PREFIX}account_`),
     )) {
