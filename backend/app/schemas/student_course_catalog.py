@@ -20,6 +20,7 @@ class StudentCourseCatalogItem(BaseModel):
 
 class StudentCourseDetail(StudentCourseCatalogItem):
     exam_thumbnail_url: str | None = None
+    exam_banner_url: str | None = None
     created_at: datetime
 
 
