@@ -23,6 +23,7 @@ class GovernmentExamUpdateWrite(BaseModel):
     notification_url: HttpUrl | None = None
     application_url: HttpUrl | None = None
     is_published: bool = False
+    verified_at: datetime | None = None
 
     @model_validator(mode="after")
     def validate_recruitment_scope(self):
