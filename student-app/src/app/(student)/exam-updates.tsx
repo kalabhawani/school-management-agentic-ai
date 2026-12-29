@@ -137,7 +137,7 @@ export default function ExamUpdatesScreen() {
       </View>
       {loading ? <ActivityIndicator color={burgundy} size="large" style={{ marginTop: 32 }} /> : (
         <FlatList
-          data={updates}
+          data={stateUpdates}
           keyExtractor={(item) => item.id}
           contentContainerStyle={s.list}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(state, true)} />}
