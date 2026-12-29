@@ -56,7 +56,7 @@ export const catalogCacheService = {
       (name) => name.startsWith(CACHE_PREFIX) && !name.startsWith(`${CACHE_PREFIX}account_`),
     )) {
       const oldUri = `${directory}${filename}`;
-      const suffix = filename.slice(CACHE_PREFIX.length).replace(/\\.json$/, '');
+      const suffix = filename.slice(CACHE_PREFIX.length).replace(/(\.json)+$/, '');
       const newUri = nativeUri(suffix);
       try {
         const targetInfo = await FileSystem.getInfoAsync(newUri);
