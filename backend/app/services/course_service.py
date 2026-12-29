@@ -55,7 +55,7 @@ def update_course(
     updates = data.model_dump(exclude_unset=True)
 
     for field, value in updates.items():
-        if field != "thumbnail_url" and value is None:
+        if field not in {"thumbnail_url", "banner_url"} and value is None:
             raise ValueError(f"{field} cannot be null")
 
         setattr(course, field, value)
@@ -85,6 +85,7 @@ def change_course_status(
     db.refresh(course)
 
     return course
+
 
 def get_published_courses(
     db: Session,
