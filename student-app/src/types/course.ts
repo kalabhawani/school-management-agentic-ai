@@ -29,6 +29,7 @@ export interface StudentCourseCatalogItem {
 
 export interface StudentCourseDetail extends StudentCourseCatalogItem {
   exam_thumbnail_url: string | null;
+  exam_banner_url: string | null;
   created_at: string;
 }
 
