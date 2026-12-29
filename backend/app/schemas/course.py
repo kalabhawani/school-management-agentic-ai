@@ -20,6 +20,10 @@ class CourseCreate(BaseModel):
         default=None,
         max_length=2048,
     )
+    banner_url: str | None = Field(
+        default=None,
+        max_length=2048,
+    )
 
 
 class CourseUpdate(BaseModel):
@@ -47,6 +51,10 @@ class CourseUpdate(BaseModel):
         default=None,
         max_length=2048,
     )
+    banner_url: str | None = Field(
+        default=None,
+        max_length=2048,
+    )
 
 
 class CourseResponse(BaseModel):
@@ -59,6 +67,7 @@ class CourseResponse(BaseModel):
     category: str
     price: Decimal
     thumbnail_url: str | None
+    banner_url: str | None
     status: Literal["DRAFT", "PUBLISHED"]
     created_at: datetime
     updated_at: datetime
