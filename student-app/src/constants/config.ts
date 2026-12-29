@@ -14,6 +14,10 @@ export const AUTH_ENDPOINTS = {
   ME: '/api/student/auth/me',
 } as const;
 
+export const EXAM_UPDATE_ENDPOINTS = {
+  LIST: (state: string) => `/api/student/exam-updates?state=${encodeURIComponent(state)}`,
+} as const;
+
 export const COURSE_ENDPOINTS = {
   LIST: '/api/student/courses',
   DETAIL: (id: string) => `/api/student/courses/${id}`,
