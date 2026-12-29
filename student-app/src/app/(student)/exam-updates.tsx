@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
 import {
   ActivityIndicator,
   FlatList,
@@ -65,7 +66,9 @@ export default function ExamUpdatesScreen() {
     }
   }, []);
 
-  useEffect(() => {
+  // Tab screens can stay mounted while the student navigates elsewhere.
+  // Reload the saved state and its notifications every time this tab receives focus.
+  useFocusEffect(useCallback(() => {
     let active = true;
     void (async () => {
       const savedState = await examUpdatesService.getSelectedState();
@@ -74,7 +77,7 @@ export default function ExamUpdatesScreen() {
       await load(savedState);
     })();
     return () => { active = false; };
-  }, [load]);
+  }, [load]));
 
   const centralUpdates = useMemo(
     () => updates.filter((item) => item.recruitment_level === 'CENTRAL'),
