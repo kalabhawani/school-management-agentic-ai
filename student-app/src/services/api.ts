@@ -26,7 +26,22 @@ export class StudentApiError extends Error {
 export function isConnectivityError(error: unknown): boolean {
   if (error instanceof StudentApiError) return [502, 503, 504].includes(error.status);
   if (error instanceof TypeError) return true;
-  return error instanceof Error && error.name === 'AbortError';
+  if (error instanceof Error) {
+    if (error.name === 'AbortError') return true;
+    const message = error.message.toLowerCase();
+    return [
+      'network request failed',
+      'fetch failed',
+      'unable to resolve host',
+      'unknownhostexception',
+      'failed to connect',
+      'connection refused',
+      'connection reset',
+      'timed out',
+      'timeout',
+    ].some((fragment) => message.includes(fragment));
+  }
+  return false;
 }
 
 let refreshInFlight: Promise<string | null> | null = null;
@@ -133,11 +148,17 @@ export async function studentApi<T>(
 
     const data = result.data as T;
     if (useCache && data !== null && data !== undefined) {
-      await catalogCacheService.write(cacheKey, {
-        version: 'api-response',
-        data,
-        savedAt: Date.now(),
-      });
+      // A cache-storage failure must not turn a successful server response
+      // into a failed screen load.
+      try {
+        await catalogCacheService.write(cacheKey, {
+          version: 'api-response',
+          data,
+          savedAt: Date.now(),
+        });
+      } catch {
+        // Keep the live response usable even if local storage is unavailable.
+      }
     }
     return data;
   } catch (error) {
