@@ -43,9 +43,9 @@ export default function StudentHomeScreen() {
   const [bannerIndex, setBannerIndex] = useState(0);
   const bannerListRef = useRef<FlatList<CourseResponse> | null>(null);
 
-  const bannerExams = exams.filter(
-    (exam) => Boolean(exam.banner_url?.trim()),
-  );
+  // Every published Exam gets a place in the carousel. Exams without a
+  // custom banner use the built-in, offline-safe Career-Luv fallback design.
+  const bannerExams = exams;
 
   const load = useCallback(async (refresh = false) => {
     let hasCachedData = false;
@@ -146,18 +146,29 @@ export default function StudentHomeScreen() {
                   onPress={() => openExam(item)}
                   style={s.bannerCard}
                 >
-                  <ImageBackground
-                    source={{ uri: item.banner_url ?? undefined }}
-                    resizeMode="cover"
-                    imageStyle={s.bannerImage}
-                    style={s.bannerImageContainer}
-                  >
-                    <View style={s.bannerOverlay}>
-                      <Text style={s.bannerEyebrow}>CAREER LUV • EXAM PREPARATION</Text>
-                      <Text style={s.bannerTitle} numberOfLines={2}>{item.title}</Text>
+                  {item.banner_url?.trim() ? (
+                    <ImageBackground
+                      source={{ uri: item.banner_url.trim() }}
+                      resizeMode="cover"
+                      imageStyle={s.bannerImage}
+                      style={s.bannerImageContainer}
+                    >
+                      <View style={s.bannerOverlay}>
+                        <Text style={s.bannerEyebrow}>YOUR SUCCESS STARTS HERE</Text>
+                        <Text style={s.bannerTitle} numberOfLines={2}>{item.title}</Text>
+                        <Text style={s.bannerAction}>Explore Courses  →</Text>
+                      </View>
+                    </ImageBackground>
+                  ) : (
+                    <View style={s.fallbackBanner}>
+                      <View style={s.fallbackGlow} />
+                      <Text style={s.fallbackEyebrow}>CAREER LUV  •  EXAM PREPARATION</Text>
+                      <Text style={s.fallbackHeadline}>Your success starts here</Text>
+                      <Text style={s.fallbackExam} numberOfLines={2}>{item.title}</Text>
                       <Text style={s.bannerAction}>Explore Courses  →</Text>
+                      <Text style={s.fallbackCap}>✦</Text>
                     </View>
-                  </ImageBackground>
+                  )}
                 </TouchableOpacity>
               )}
             />
@@ -235,6 +246,29 @@ const s = StyleSheet.create({
   bannerCard: { width: bannerWidth, height: 190, borderRadius: 10, overflow: 'hidden' },
   bannerImageContainer: { flex: 1, justifyContent: 'flex-end' },
   bannerImage: { borderRadius: 10 },
+  fallbackBanner: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    overflow: 'hidden',
+    borderRadius: 10,
+    padding: 18,
+    backgroundColor: '#54121F',
+  },
+  fallbackGlow: {
+    position: 'absolute',
+    width: 230,
+    height: 230,
+    borderRadius: 115,
+    right: -65,
+    top: -95,
+    backgroundColor: 'rgba(221, 173, 91, 0.18)',
+    borderWidth: 22,
+    borderColor: 'rgba(221, 173, 91, 0.10)',
+  },
+  fallbackEyebrow: { color: '#E8C98E', fontSize: 10, fontWeight: '900', letterSpacing: 1 },
+  fallbackHeadline: { color: '#FFF7E8', fontSize: 22, fontWeight: '800', marginTop: 12 },
+  fallbackExam: { color: '#F0D7A8', fontSize: 25, fontWeight: '900', marginTop: 5 },
+  fallbackCap: { position: 'absolute', right: 24, top: 34, color: '#E8C98E', fontSize: 58, opacity: 0.75 },
   bannerOverlay: {
     flex: 1,
     justifyContent: 'flex-end',
