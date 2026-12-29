@@ -7,7 +7,7 @@ import { useAuth } from '@/contexts/auth-context';
 const icons: Record<string, string> = {
   index: '⌂',
   'my-courses': '▤',
-  live: '▣',
+  'exam-updates': '📢',
   downloads: '⇩',
   chat: '▱',
 };
@@ -55,7 +55,7 @@ export default function StudentLayout() {
     >
       <Tabs.Screen name="index" options={{ title: 'Home' }} />
       <Tabs.Screen name="my-courses" options={{ title: 'My Courses' }} />
-      <Tabs.Screen name="live" options={{ title: 'Live' }} />
+      <Tabs.Screen name="exam-updates" options={{ title: 'Exam Updates' }} />
       <Tabs.Screen name="downloads" options={{ title: 'Downloads' }} />
       <Tabs.Screen name="chat" options={{ title: 'Chat' }} />
       <Tabs.Screen name="courses" options={{ href: null }} />
