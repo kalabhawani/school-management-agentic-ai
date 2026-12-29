@@ -111,14 +111,22 @@ export default function StudentHomeScreen() {
               <TouchableOpacity
                 style={s.card}
                 activeOpacity={0.8}
-                onPress={() => router.push({
-                  pathname: '/courses',
-                  params: { examId: item.id, examTitle: item.title },
-                })}
+                onPress={() => {
+                  if (item.title.trim().toLowerCase() === 'exam updates') {
+                    router.push('/(student)/exam-updates');
+                    return;
+                  }
+                  router.push({
+                    pathname: '/courses',
+                    params: { examId: item.id, examTitle: item.title },
+                  });
+                }}
               >
                 <Text style={s.examIcon}>{iconFor(item.title)}</Text>
                 <Text style={s.examTitle} numberOfLines={2}>{item.title}</Text>
-                <Text style={s.cardHint}>View Courses ›</Text>
+                <Text style={s.cardHint}>
+                  {item.title.trim().toLowerCase() === 'exam updates' ? 'View Updates ›' : 'View Courses ›'}
+                </Text>
               </TouchableOpacity>
             )}
           />
