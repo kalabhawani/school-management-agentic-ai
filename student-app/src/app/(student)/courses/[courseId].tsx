@@ -7,6 +7,9 @@ import {
 import { studentCourseService } from '@/services/course.service';
 import type { StudentCourseDetail } from '@/types/course';
 
+const courseStudyImage =
+  'https://images.unsplash.com/photo-1434030216411-0b793f4b4173?auto=format&fit=crop&w=1200&q=85';
+
 export default function CourseDetailsScreen() {
   const { courseId, purchased } = useLocalSearchParams<{ courseId: string; purchased?: string }>();
   const [isPurchased, setIsPurchased] = useState(purchased === 'true');
@@ -54,9 +57,12 @@ export default function CourseDetailsScreen() {
   return (
     <ScrollView style={s.page} contentContainerStyle={s.content}>
       <TouchableOpacity onPress={() => router.back()}><Text style={s.link}>← Back to {course.exam_title}</Text></TouchableOpacity>
-      {course.exam_thumbnail_url ? <Image source={{ uri: course.exam_thumbnail_url }} style={s.banner} resizeMode="cover" /> : (
-        <View style={[s.banner, s.placeholder]}><Text style={s.placeholderText}>CAREER LUV</Text></View>
-      )}
+      <Image
+        source={{ uri: courseStudyImage }}
+        style={s.banner}
+        resizeMode="cover"
+        accessibilityLabel="Study materials and notebook"
+      />
       <Text style={s.eyebrow}>{course.exam_title}</Text>
       <Text style={s.title}>{course.name}</Text>
       <Text style={s.summary}>{course.description}</Text>
@@ -84,7 +90,6 @@ export default function CourseDetailsScreen() {
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: '#F5F5F5' }, content: { paddingBottom: 35 },
   banner: { width: '100%', height: 205, marginTop: 16, backgroundColor: '#791A27' },
-  placeholder: { alignItems: 'center', justifyContent: 'center' }, placeholderText: { color: '#FFF', fontSize: 25, fontWeight: '900', letterSpacing: 3 },
   eyebrow: { color: '#791A27', fontWeight: '800', marginHorizontal: 20, marginTop: 20 },
   title: { color: '#202020', fontSize: 27, fontWeight: '900', marginHorizontal: 20, marginTop: 7 },
   summary: { color: '#555', lineHeight: 23, marginHorizontal: 20, marginTop: 12 },
