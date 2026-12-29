@@ -25,12 +25,12 @@ const bannerWidth = Dimensions.get('window').width - 32;
 
 function localBannerFor(title: string): number | null {
   const value = title.trim().toLowerCase();
-  if (value.includes('upsc')) return require('@/assets/banners/upsc-banner.svg');
-  if (value.includes('bank')) return require('@/assets/banners/bank-exam-banner.svg');
-  if (value.includes('ssc')) return require('@/assets/banners/ssc-banner.svg');
-  if (value.includes('rail')) return require('@/assets/banners/railway-exam-banner.svg');
-  if (value.includes('police')) return require('@/assets/banners/rajasthan-police-banner.svg');
-  if (value.includes('ras')) return require('@/assets/banners/ras-banner.svg');
+  if (value.includes('upsc')) return require('../../../assets/banners/upsc-banner.svg');
+  if (value.includes('bank')) return require('../../../assets/banners/bank-exam-banner.svg');
+  if (value.includes('ssc')) return require('../../../assets/banners/ssc-banner.svg');
+  if (value.includes('rail')) return require('../../../assets/banners/railway-exam-banner.svg');
+  if (value.includes('police')) return require('../../../assets/banners/rajasthan-police-banner.svg');
+  if (value.includes('ras')) return require('../../../assets/banners/ras-banner.svg');
   return null;
 }
 
