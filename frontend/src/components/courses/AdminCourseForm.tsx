@@ -21,6 +21,7 @@ const initialForm: CourseCreate = {
   category: "",
   price: "0.00",
   thumbnail_url: null,
+  banner_url: null,
 };
 
 export default function AdminCourseForm({
@@ -37,6 +38,7 @@ export default function AdminCourseForm({
           category: course.category,
           price: String(course.price),
           thumbnail_url: course.thumbnail_url,
+          banner_url: course.banner_url,
         }
       : initialForm
   );
@@ -48,7 +50,9 @@ export default function AdminCourseForm({
     setForm((current) => ({
       ...current,
       [field]:
-        field === "thumbnail_url" ? value || null : value,
+        field === "thumbnail_url" || field === "banner_url"
+          ? value || null
+          : value,
     }));
   }
 
@@ -73,11 +77,11 @@ export default function AdminCourseForm({
     >
       <div>
         <h2 className="text-xl font-bold text-slate-900">
-          {course ? "Edit Course" : "Create New Exam"}
+          {course ? "Edit Exam" : "Create New Exam"}
         </h2>
 
         <p className="mt-1 text-sm text-slate-500">
-          Add course information for Career Luv students.
+          Add exam information for Career Luv students.
         </p>
       </div>
 
@@ -94,7 +98,7 @@ export default function AdminCourseForm({
           onChange={(event) =>
             updateField("title", event.target.value)
           }
-          placeholder="e.g. RAS Foundation Course"
+          placeholder="e.g. RAS Exam"
           className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none focus:border-blue-500"
         />
       </div>
@@ -112,28 +116,28 @@ export default function AdminCourseForm({
           }
           className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm outline-none focus:border-blue-500"
         >
-        <option value="">Select category</option>
-        <option value="RAS Exam">RAS Exam</option>
-        <option value="UPSC Exam">UPSC Exam</option>
-        <option value="Bank Exam">Bank Exam</option>
-        <option value="Railway Exam">Railway Exam</option>
-        <option value="SSC Exam">SSC Exam</option>
-        <option value="Lab Attendant">Lab Attendant</option>
-        <option value="Foundation">Foundation</option>
-        <option value="Police Exams">Police Exams</option>
-        <option value="Clerk/LDC">Clerk/LDC</option>
-        <option value="CET">CET</option>
-        <option value="Commerce">Commerce</option>
-        <option value="Computer">Computer</option>
-        <option value="Patwar & VDO">Patwar & VDO</option>
-        <option value="Lab Assistant">Lab Assistant</option>
-        <option value="4th Grade & Driver">4th Grade & Driver</option>
-        <option value="Current Affairs">Current Affairs</option>
-        <option value="Judiciary">Judiciary</option>
-        <option value="Safai Karamchari">Safai Karamchari</option>
-        <option value="General">General</option>
-        <option value="Free content">Free content</option>
-         <option value="Other Exams">Other Exams</option>
+          <option value="">Select category</option>
+          <option value="RAS Exam">RAS Exam</option>
+          <option value="UPSC Exam">UPSC Exam</option>
+          <option value="Bank Exam">Bank Exam</option>
+          <option value="Railway Exam">Railway Exam</option>
+          <option value="SSC Exam">SSC Exam</option>
+          <option value="Lab Attendant">Lab Attendant</option>
+          <option value="Foundation">Foundation</option>
+          <option value="Police Exams">Police Exams</option>
+          <option value="Clerk/LDC">Clerk/LDC</option>
+          <option value="CET">CET</option>
+          <option value="Commerce">Commerce</option>
+          <option value="Computer">Computer</option>
+          <option value="Patwar & VDO">Patwar & VDO</option>
+          <option value="Lab Assistant">Lab Assistant</option>
+          <option value="4th Grade & Driver">4th Grade & Driver</option>
+          <option value="Current Affairs">Current Affairs</option>
+          <option value="Judiciary">Judiciary</option>
+          <option value="Safai Karamchari">Safai Karamchari</option>
+          <option value="General">General</option>
+          <option value="Free content">Free content</option>
+          <option value="Other Exams">Other Exams</option>
         </select>
       </div>
 
@@ -149,14 +153,14 @@ export default function AdminCourseForm({
           onChange={(event) =>
             updateField("description", event.target.value)
           }
-          placeholder="Describe the course..."
+          placeholder="Describe the exam..."
           className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none focus:border-blue-500"
         />
       </div>
 
       <div>
         <label className="mb-2 block text-sm font-medium text-slate-700">
-          Course Price (₹)
+          Exam Price (₹)
         </label>
 
         <input
@@ -172,24 +176,37 @@ export default function AdminCourseForm({
         />
 
         <p className="mt-1 text-xs text-slate-500">
-          Enter 0 for a free course.
+          Enter 0 for a free exam.
         </p>
       </div>
 
       <div>
         <label className="mb-2 block text-sm font-medium text-slate-700">
-          Thumbnail URL (Optional)
+          Exam Banner Image URL (Optional)
         </label>
 
         <input
           type="url"
-          value={form.thumbnail_url ?? ""}
+          value={form.banner_url ?? ""}
           onChange={(event) =>
-            updateField("thumbnail_url", event.target.value)
+            updateField("banner_url", event.target.value)
           }
-          placeholder="https://example.com/course-image.jpg"
+          placeholder="https://example.com/ras-exam-banner.jpg"
           className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none focus:border-blue-500"
         />
+        <p className="mt-1 text-xs text-slate-500">
+          Use a wide landscape image. This banner appears in the student app home-page slider.
+        </p>
+        {form.banner_url && (
+          <div className="mt-3 overflow-hidden rounded-lg border border-slate-200">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={form.banner_url}
+              alt="Exam banner preview"
+              className="h-36 w-full object-cover"
+            />
+          </div>
+        )}
       </div>
 
       <div className="flex flex-wrap gap-3">
@@ -201,8 +218,8 @@ export default function AdminCourseForm({
           {submitting
             ? "Saving..."
             : course
-              ? "Update Course"
-              : "Create Course"}
+              ? "Update Exam"
+              : "Create Exam"}
         </button>
 
         {course && onCancel && (
