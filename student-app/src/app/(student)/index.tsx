@@ -1,8 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { router } from 'expo-router';
 import {
   ActivityIndicator,
+  Dimensions,
   FlatList,
+  ImageBackground,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -16,6 +20,8 @@ import { studentCourseService } from '@/services/course.service';
 import type { CourseResponse } from '@/types/course';
 
 const burgundy = '#791A27';
+const bannerWidth = Dimensions.get('window').width - 32;
+
 function iconFor(label: string) {
   const value = label.toLowerCase();
   if (value.includes('free')) return '📚';
@@ -34,6 +40,12 @@ export default function StudentHomeScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [bannerIndex, setBannerIndex] = useState(0);
+  const bannerListRef = useRef<FlatList<CourseResponse> | null>(null);
+
+  const bannerExams = exams.filter(
+    (exam) => Boolean(exam.banner_url?.trim()),
+  );
 
   const load = useCallback(async (refresh = false) => {
     let hasCachedData = false;
@@ -62,6 +74,46 @@ export default function StudentHomeScreen() {
 
   useEffect(() => { void load(); }, [load]);
 
+  useEffect(() => {
+    setBannerIndex(0);
+    bannerListRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [bannerExams.length]);
+
+  useEffect(() => {
+    if (bannerExams.length < 2) return;
+
+    const interval = setInterval(() => {
+      setBannerIndex((current) => {
+        const next = (current + 1) % bannerExams.length;
+        bannerListRef.current?.scrollToOffset({
+          offset: next * bannerWidth,
+          animated: true,
+        });
+        return next;
+      });
+    }, 4500);
+
+    return () => clearInterval(interval);
+  }, [bannerExams.length]);
+
+  function openExam(exam: CourseResponse) {
+    if (exam.title.trim().toLowerCase() === 'exam updates') {
+      router.push('/(student)/exam-updates');
+      return;
+    }
+    router.push({
+      pathname: '/courses',
+      params: { examId: exam.id, examTitle: exam.title },
+    });
+  }
+
+  function handleBannerScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
+    const nextIndex = Math.round(
+      event.nativeEvent.contentOffset.x / bannerWidth,
+    );
+    setBannerIndex(Math.max(0, Math.min(nextIndex, bannerExams.length - 1)));
+  }
+
   return (
     <View style={s.page}>
       <StudentHeader />
@@ -72,17 +124,65 @@ export default function StudentHomeScreen() {
         <Text style={s.greeting}>
           Hello, {student?.full_name?.split(' ')[0] ?? 'Student'}
         </Text>
-        <View style={s.banner}>
-          <View style={s.bannerTop}>
-            <Text style={s.eyebrow}>CAREER LUV</Text>
-            <Text style={s.tag}>ADMISSIONS OPEN</Text>
+
+        {bannerExams.length > 0 && (
+          <View style={s.bannerSection}>
+            <FlatList
+              ref={bannerListRef}
+              data={bannerExams}
+              horizontal
+              pagingEnabled
+              showsHorizontalScrollIndicator={false}
+              keyExtractor={(item) => item.id}
+              onMomentumScrollEnd={handleBannerScroll}
+              getItemLayout={(_, index) => ({
+                length: bannerWidth,
+                offset: bannerWidth * index,
+                index,
+              })}
+              renderItem={({ item }) => (
+                <TouchableOpacity
+                  activeOpacity={0.9}
+                  onPress={() => openExam(item)}
+                  style={s.bannerCard}
+                >
+                  <ImageBackground
+                    source={{ uri: item.banner_url ?? undefined }}
+                    resizeMode="cover"
+                    imageStyle={s.bannerImage}
+                    style={s.bannerImageContainer}
+                  >
+                    <View style={s.bannerOverlay}>
+                      <Text style={s.bannerEyebrow}>CAREER LUV • EXAM PREPARATION</Text>
+                      <Text style={s.bannerTitle} numberOfLines={2}>{item.title}</Text>
+                      <Text style={s.bannerAction}>Explore Courses  →</Text>
+                    </View>
+                  </ImageBackground>
+                </TouchableOpacity>
+              )}
+            />
+            {bannerExams.length > 1 && (
+              <View style={s.dots}>
+                {bannerExams.map((exam, index) => (
+                  <TouchableOpacity
+                    key={exam.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Show ${exam.title} banner`}
+                    onPress={() => {
+                      setBannerIndex(index);
+                      bannerListRef.current?.scrollToOffset({
+                        offset: index * bannerWidth,
+                        animated: true,
+                      });
+                    }}
+                    style={[s.dot, index === bannerIndex && s.activeDot]}
+                  />
+                ))}
+              </View>
+            )}
           </View>
-          <Text style={s.bannerTitle}>YOUR SUCCESS{'\n'}STARTS HERE</Text>
-          <Text style={s.bannerSub}>Prepare smarter. Learn from expert faculty.</Text>
-          <View style={s.bannerFoot}>
-            <Text style={s.bannerFootText}>Explore courses and start learning today →</Text>
-          </View>
-        </View>
+        )}
+
         <View style={s.section}>
           <Text style={s.sectionTitle}>Exam Categories</Text>
           <Text style={s.hint}>Choose your goal</Text>
@@ -111,16 +211,7 @@ export default function StudentHomeScreen() {
               <TouchableOpacity
                 style={s.card}
                 activeOpacity={0.8}
-                onPress={() => {
-                  if (item.title.trim().toLowerCase() === 'exam updates') {
-                    router.push('/(student)/exam-updates');
-                    return;
-                  }
-                  router.push({
-                    pathname: '/courses',
-                    params: { examId: item.id, examTitle: item.title },
-                  });
-                }}
+                onPress={() => openExam(item)}
               >
                 <Text style={s.examIcon}>{iconFor(item.title)}</Text>
                 <Text style={s.examTitle} numberOfLines={2}>{item.title}</Text>
@@ -140,14 +231,22 @@ const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: '#F1F1F1' },
   content: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 24 },
   greeting: { fontSize: 27, fontWeight: '500', color: '#171717', marginBottom: 12 },
-  banner: { backgroundColor: '#7A1525', borderRadius: 4, minHeight: 190, padding: 18, justifyContent: 'space-between', marginBottom: 18 },
-  bannerTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  eyebrow: { color: '#FFF', fontSize: 12, fontWeight: '900', letterSpacing: 1.2 },
-  tag: { color: '#7A1525', backgroundColor: '#FFD65A', paddingHorizontal: 8, paddingVertical: 5, fontSize: 10, fontWeight: '900' },
-  bannerTitle: { fontSize: 31, fontWeight: '900', color: '#FFF', lineHeight: 35, marginTop: 18 },
-  bannerSub: { fontSize: 13, color: '#FCECEF', marginTop: 7 },
-  bannerFoot: { borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.3)', paddingTop: 10, marginTop: 15 },
-  bannerFootText: { color: '#FFF', fontSize: 12, fontWeight: '700' },
+  bannerSection: { marginBottom: 18 },
+  bannerCard: { width: bannerWidth, height: 190, borderRadius: 10, overflow: 'hidden' },
+  bannerImageContainer: { flex: 1, justifyContent: 'flex-end' },
+  bannerImage: { borderRadius: 10 },
+  bannerOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    padding: 18,
+    backgroundColor: 'rgba(20, 12, 16, 0.42)',
+  },
+  bannerEyebrow: { color: '#FFF', fontSize: 10, fontWeight: '900', letterSpacing: 1 },
+  bannerTitle: { color: '#FFF', fontSize: 27, fontWeight: '900', marginTop: 12 },
+  bannerAction: { color: '#FFF', fontSize: 13, fontWeight: '800', marginTop: 12 },
+  dots: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 7, marginTop: 10 },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#C9B7BA' },
+  activeDot: { width: 20, backgroundColor: burgundy },
   section: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 12 },
   sectionTitle: { fontSize: 19, fontWeight: '800', color: '#222' },
   hint: { fontSize: 12, color: '#777' },
