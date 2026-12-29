@@ -38,7 +38,16 @@ async function syncCatalog<T>(
 ): Promise<T> {
   const cached = await catalogCacheService.read<T>(key);
   try {
-    const version = await getCatalogVersion();
+    let version: string;
+    try {
+      version = await getCatalogVersion();
+    } catch (error) {
+      // The version endpoint is intentionally never cached. If it is unreachable,
+      // let the endpoint-level response cache serve the previously visited screen.
+      if (canUseCachedFallback(error) && cached) return cached.data;
+      if (canUseCachedFallback(error)) return await fetchLatest();
+      throw error;
+    }
     if (!force && cached?.version === version) return cached.data;
 
     const data = await fetchLatest();

@@ -1,10 +1,13 @@
 import { AUTH_ENDPOINTS, API_CONFIG } from '@/constants/config';
 import { tokenService } from '@/services/token.service';
+import { catalogCacheService } from '@/services/catalog-cache.service';
 
 interface ApiOptions {
   method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
   token?: string;
   body?: unknown;
+  // Set false for requests that must prove live server availability.
+  cache?: boolean;
 }
 
 interface RefreshResponse {
@@ -82,29 +85,63 @@ async function sendRequest<T>(
   }
 }
 
+function canUseCachedResponse(error: unknown): boolean {
+  if (isConnectivityError(error)) return true;
+  return error instanceof StudentApiError && error.status >= 500;
+}
+
+function shouldCacheGet(endpoint: string, options: ApiOptions): boolean {
+  if (options.method && options.method !== 'GET') return false;
+  if (options.cache === false) return false;
+  // These responses contain authentication or short-lived content credentials,
+  // or are used to prove that the server is currently reachable.
+  if (endpoint.startsWith('/api/student/auth/')) return false;
+  if (endpoint === '/api/student/courses/catalog/version') return false;
+  if (endpoint.includes('/materials/') && endpoint.endsWith('/content')) return false;
+  return true;
+}
+
 export async function studentApi<T>(
   endpoint: string,
   options: ApiOptions = {},
 ): Promise<T> {
+  const useCache = shouldCacheGet(endpoint, options);
+  const cacheKey = `api-response-${endpoint}`;
+  const cached = useCache
+    ? await catalogCacheService.read<T>(cacheKey)
+    : null;
   let token = options.token;
-  let result = await sendRequest<T>(endpoint, options, token);
 
-  const isAuthEndpoint = endpoint.startsWith('/api/student/auth/');
-  if (result.response.status === 401 && token && !isAuthEndpoint) {
-    const refreshedToken = await refreshStudentAccessToken();
-    if (refreshedToken) {
-      token = refreshedToken;
-      result = await sendRequest<T>(endpoint, options, token);
-    }
-  }
-
-  if (!result.response.ok) {
+  try {
+    let result = await sendRequest<T>(endpoint, options, token);
+    const isAuthEndpoint = endpoint.startsWith('/api/student/auth/');
     if (result.response.status === 401 && token && !isAuthEndpoint) {
-      await tokenService.removeAccessToken();
+      const refreshedToken = await refreshStudentAccessToken();
+      if (refreshedToken) {
+        token = refreshedToken;
+        result = await sendRequest<T>(endpoint, options, token);
+      }
     }
-    const detail = (result.data as { detail?: string } | null)?.detail;
-    throw new StudentApiError(result.response.status, detail ?? `API request failed (${result.response.status})`);
-  }
 
-  return result.data as T;
+    if (!result.response.ok) {
+      if (result.response.status === 401 && token && !isAuthEndpoint) {
+        await tokenService.removeAccessToken();
+      }
+      const detail = (result.data as { detail?: string } | null)?.detail;
+      throw new StudentApiError(result.response.status, detail ?? `API request failed (${result.response.status})`);
+    }
+
+    const data = result.data as T;
+    if (useCache && data !== null && data !== undefined) {
+      await catalogCacheService.write(cacheKey, {
+        version: 'api-response',
+        data,
+        savedAt: Date.now(),
+      });
+    }
+    return data;
+  } catch (error) {
+    if (useCache && cached && canUseCachedResponse(error)) return cached.data;
+    throw error;
+  }
 }
