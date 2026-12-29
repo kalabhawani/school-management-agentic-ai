@@ -8,6 +8,7 @@ export interface CourseResponse {
   category: string;
   price: string;
   thumbnail_url: string | null;
+  banner_url: string | null;
   status: CourseStatus;
   created_at: string;
   updated_at: string;
