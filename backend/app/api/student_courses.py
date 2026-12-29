@@ -105,7 +105,7 @@ def get_catalog_course_detail(
     current_student: Student = Depends(get_current_student),
 ):
     try:
-        course, exam_title, exam_thumbnail_url, faculty_name = student_course_service.get_student_course_detail(db, course_id)
+        course, exam_title, exam_thumbnail_url, exam_banner_url, faculty_name = student_course_service.get_student_course_detail(db, course_id)
     except student_course_service.StudentCourseNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     return StudentCourseDetail(
@@ -120,6 +120,7 @@ def get_catalog_course_detail(
         faculty_id=course.faculty_id,
         faculty_name=faculty_name,
         exam_thumbnail_url=exam_thumbnail_url,
+        exam_banner_url=exam_banner_url,
         created_at=course.created_at,
     )
 
@@ -223,6 +224,7 @@ def get_catalog_course_demo_material_content(
         filename=material.original_filename,
         content_disposition_type="inline",
     )
+
 
 @router.get("/{course_id}", response_model=CourseResponse, dependencies=[Depends(get_current_student)])
 def get_student_course(course_id: UUID, db: Session = Depends(get_db)) -> Course:
