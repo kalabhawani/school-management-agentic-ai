@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from app.api import faculty_materials
 from app.core import faculty_security, security
+from app.core.reviewer_security import get_current_reviewer
 from app.core.security import hash_password
 from app.database.connection import get_db
 from app.database.models import (
@@ -13,6 +14,7 @@ from app.database.models import (
     CourseBatch,
     CourseBatchStatus,
     FacultyProfile,
+    CourseMaterial,
     User,
 )
 from app.database.models.faculty_profile import FacultyProfileStatus
@@ -457,3 +459,58 @@ def test_video_limit_is_shared_across_facultys_courses(client, db_session):
     )
     assert response.status_code == 400
     assert "at most 5 MP4 videos" in response.json()["detail"]
+
+
+
+def test_reviewer_can_delete_material_and_stored_file(
+    client,
+    db_session,
+    tmp_path,
+    monkeypatch,
+):
+    from app.api import admin_course_materials
+
+    reviewer = create_user(
+        db_session,
+        "storage-reviewer@example.com",
+        "SUPER_ADMIN",
+    )
+    faculty = create_faculty(db_session, "storage-faculty@example.com")
+    batch = create_batch(db_session, faculty)
+    storage_key = f"{batch.id}/lesson.pdf"
+    file_path = tmp_path / storage_key
+    file_path.parent.mkdir(parents=True)
+    file_path.write_bytes(b"%PDF-1.7\\nLesson")
+
+    material = CourseMaterial(
+        course_id=batch.course_id,
+        batch_id=batch.id,
+        faculty_id=faculty.id,
+        title="Lesson",
+        original_filename="lesson.pdf",
+        storage_key=storage_key,
+        content_type="application/pdf",
+        file_size=file_path.stat().st_size,
+    )
+    db_session.add(material)
+    db_session.flush()
+    material_id = material.id
+
+    monkeypatch.setattr(
+        admin_course_materials,
+        "COURSE_MATERIAL_STORAGE_DIR",
+        tmp_path,
+    )
+    app.dependency_overrides[get_current_reviewer] = lambda: reviewer
+    try:
+        response = client.delete(
+            f"/api/admin/course-materials/{material_id}"
+        )
+    finally:
+        app.dependency_overrides.pop(get_current_reviewer, None)
+
+    assert response.status_code == 204
+    assert not file_path.exists()
+    assert db_session.query(CourseMaterial).filter(
+        CourseMaterial.id == material_id
+    ).first() is None
