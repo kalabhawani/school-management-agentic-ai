@@ -152,12 +152,14 @@ function FacultyLayoutContent({
 
   return (
     <div className="min-h-screen bg-slate-100">
-      <header className="fixed inset-x-0 top-0 z-30 flex h-[72px] items-center justify-between border-b border-slate-200 bg-white px-4 shadow-sm md:px-7">
-        <div className="flex min-w-0 items-center gap-3">
+      <header className="fixed inset-x-0 top-0 z-30 flex h-[72px] items-center border-b border-slate-200 bg-white shadow-sm">
+        <div className="flex h-full w-[248px] shrink-0 items-center border-r border-slate-200 px-4">
           <Image src="/brand/logo.png" alt="Luv" width={128} height={56} priority className="h-12 w-32 shrink-0 object-contain object-left" />
-          <span className="ml-3 hidden border-l border-slate-200 pl-5 text-lg font-semibold text-slate-800 sm:inline">{pageTitle}</span>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1 px-6">
+          <span className="hidden text-lg font-semibold text-slate-800 sm:inline">{pageTitle}</span>
+        </div>
+        <div className="flex shrink-0 items-center gap-3 pr-4 md:pr-7">
           <span className="hidden text-sm text-slate-500 md:inline">Faculty Workspace</span>
           <button type="button" onClick={handleLogout} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700">Logout</button>
         </div>
