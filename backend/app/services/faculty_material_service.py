@@ -19,6 +19,7 @@ from app.database.models import (
     CourseMaterial,
     CourseMaterialStatus,
     CourseBatchStatus,
+    User,
 )
 
 ALLOWED_MATERIAL_TYPES = {
@@ -133,18 +134,17 @@ def upload_batch_material(
             f"{file_type_label} files must be {limit_mb:g} MB or smaller"
         )
 
+    # Lock the faculty row so simultaneous uploads cannot exceed the quota.
+    db.query(User).filter(User.id == faculty_id).with_for_update().one()
     active_materials = (
         db.query(CourseMaterial)
-        .filter(
-            CourseMaterial.course_id == batch.course_id,
-            CourseMaterial.status != CourseMaterialStatus.REJECTED,
-        )
+        .filter(CourseMaterial.faculty_id == faculty_id)
         .all()
     )
     if len(active_materials) >= COURSE_MATERIAL_MAX_FILES_PER_COURSE:
         raise ValueError(
-            f"A course can have at most "
-            f"{COURSE_MATERIAL_MAX_FILES_PER_COURSE} active materials"
+            f"A faculty member can have at most "
+            f"{COURSE_MATERIAL_MAX_FILES_PER_COURSE} uploaded materials"
         )
 
     matching_type_count = sum(
@@ -158,7 +158,7 @@ def upload_batch_material(
     )
     if matching_type_count >= type_limit:
         raise ValueError(
-            f"A course can have at most {type_limit} "
+            f"A faculty member can have at most {type_limit} "
             f"{'PDF documents' if extension == '.pdf' else 'MP4 videos'}"
         )
 
