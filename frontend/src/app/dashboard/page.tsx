@@ -48,7 +48,7 @@ export default function DashboardPage() {
   return (
     <section className="mx-auto max-w-[1600px] space-y-6 p-4 md:p-8">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Dashboard Overview</h1>
+        <h1 className="text-2xl font-bold text-slate-900">Administration</h1>
         <p className="mt-1 text-sm text-slate-500">A central view of faculty, Exams, Courses and approval activity.</p>
       </div>
       {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>}
