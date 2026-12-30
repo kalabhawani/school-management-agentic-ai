@@ -480,7 +480,7 @@ def test_reviewer_can_delete_material_and_stored_file(
     storage_key = f"{batch.id}/lesson.pdf"
     file_path = tmp_path / storage_key
     file_path.parent.mkdir(parents=True)
-    file_path.write_bytes(b"%PDF-1.7\\nLesson")
+    file_path.write_bytes(b"%PDF-1.7\nLesson")
 
     material = CourseMaterial(
         course_id=batch.course_id,
