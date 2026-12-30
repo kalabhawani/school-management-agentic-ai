@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { reviewerApiFileRequest } from "@/lib/api";
+import { reviewerApiFileRequest, reviewerApiRequest } from "@/lib/api";
 import type { BatchMaterial } from "@/types/admin-batch";
 
 interface BatchMaterialPreviewProps {
@@ -28,11 +28,36 @@ export default function BatchMaterialPreview({ materials = [] }: BatchMaterialPr
   const [preview, setPreview] = useState<{ item: BatchMaterial; url: string } | null>(null);
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [deletedIds, setDeletedIds] = useState<string[]>([]);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   useEffect(() => () => {
     if (preview) URL.revokeObjectURL(preview.url);
   }, [preview]);
 
+  async function deleteMaterial(item: BatchMaterial) {
+    const confirmed = window.confirm(
+      `Permanently delete "${item.original_filename}"? This also removes the stored file and frees the faculty upload slot.`
+    );
+    if (!confirmed) return;
+    setDeletingId(item.id);
+    setError("");
+    try {
+      await reviewerApiRequest<void>(
+        `/api/admin/course-materials/${encodeURIComponent(item.id)}`,
+        { method: "DELETE" }
+      );
+      setDeletedIds((previous) => [...previous, item.id]);
+      if (preview?.item.id === item.id) {
+        URL.revokeObjectURL(preview.url);
+        setPreview(null);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to delete this file.");
+    } finally {
+      setDeletingId(null);
+    }
+  }
   async function openPreview(item: BatchMaterial) {
     setLoadingId(item.id);
     setError("");
@@ -60,13 +85,13 @@ export default function BatchMaterialPreview({ materials = [] }: BatchMaterialPr
         Review all uploaded PDFs and videos as part of this single course submission.
       </p>
       {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-      {materials.length === 0 ? (
+      {materials.filter((material) => !deletedIds.includes(material.id)).length === 0 ? (
         <p className="mt-4 rounded-lg border border-dashed border-gray-300 bg-gray-50 px-4 py-6 text-center text-sm text-gray-600">
           No PDF or video materials were included in this submission.
         </p>
       ) : (
         <div className="mt-4 space-y-3">
-          {materials.map((material) => (
+          {materials.filter((material) => !deletedIds.includes(material.id)).map((material) => (
             <article key={material.id} className="rounded-lg border border-gray-200 p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -82,10 +107,16 @@ export default function BatchMaterialPreview({ materials = [] }: BatchMaterialPr
                 <span className="text-xs text-gray-500">
                   {material.content_type === "application/pdf" ? "PDF document" : "MP4 video"} · {formatFileSize(material.file_size)}
                 </span>
-                <button type="button" disabled={loadingId !== null} onClick={() => void openPreview(material)}
-                  className="rounded-lg border border-blue-200 px-3 py-2 text-sm font-medium text-blue-700 disabled:opacity-50">
-                  {loadingId === material.id ? "Loading…" : "Preview in review"}
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" disabled={loadingId !== null || deletingId !== null} onClick={() => void openPreview(material)}
+                    className="rounded-lg border border-blue-200 px-3 py-2 text-sm font-medium text-blue-700 disabled:opacity-50">
+                    {loadingId === material.id ? "Loading…" : "Preview in review"}
+                  </button>
+                  <button type="button" disabled={loadingId !== null || deletingId !== null} onClick={() => void deleteMaterial(material)}
+                    className="rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-700 disabled:opacity-50">
+                    {deletingId === material.id ? "Deleting…" : "Delete permanently"}
+                  </button>
+                </div>
               </div>
             </article>
           ))}
