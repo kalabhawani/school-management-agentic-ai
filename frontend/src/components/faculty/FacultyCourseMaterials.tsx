@@ -80,14 +80,8 @@ export default function FacultyCourseMaterials({ batchId }: { batchId: string })
       setError("Choose at least one valid PDF or MP4 file.");
       return;
     }
-    const currentPdf = materials.filter((m) => m.content_type === "application/pdf").length;
-    const currentVideo = materials.filter((m) => m.content_type === "video/mp4").length;
-    const newPdf = valid.filter((item) => getCourseMaterialType(item.file) === "pdf").length;
-    const newVideo = valid.filter((item) => getCourseMaterialType(item.file) === "video").length;
-    if (currentPdf + newPdf > COURSE_MATERIAL_LIMITS.pdfCount || currentVideo + newVideo > COURSE_MATERIAL_LIMITS.videoCount || currentPdf + currentVideo + valid.length > COURSE_MATERIAL_LIMITS.totalCount) {
-      setError("Upload limits are 5 PDFs and 5 videos per faculty member across all assigned courses. Remove selected files or check your other courses; the server enforces your overall quota.");
-      return;
-    }
+    // The component only knows this course's materials. The API enforces
+    // the authoritative faculty-wide quota across every assigned course.
 
     setUploading(true);
     let uploaded = 0;
