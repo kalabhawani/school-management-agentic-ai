@@ -7,8 +7,17 @@ from sqlalchemy.orm import Session
 from app.config import COURSE_MATERIAL_STORAGE_DIR
 from app.core.reviewer_security import get_current_reviewer
 from app.database.connection import get_db
-from app.database.models import Course, CourseBatch, CourseMaterial, CourseMaterialStatus, User
-from app.schemas.course_material import AdminCourseMaterialResponse, CourseMaterialResponse
+from app.database.models import (
+    Course,
+    CourseBatch,
+    CourseMaterial,
+    CourseMaterialStatus,
+    User,
+)
+from app.schemas.course_material import (
+    AdminCourseMaterialResponse,
+    CourseMaterialResponse,
+)
 
 router = APIRouter(prefix="/api/admin/course-materials", tags=["Course Material Reviews"])
 

@@ -4,7 +4,6 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, model_validator
 
-
 RecruitmentLevel = Literal["CENTRAL", "STATE"]
 
 

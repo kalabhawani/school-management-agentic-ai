@@ -1,13 +1,16 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.api.auth import get_current_user
+from app.api.student_exam_updates import _response
 from app.database.connection import get_db
 from app.database.models import GovernmentExamUpdate, User
-from app.schemas.government_exam_update import GovernmentExamUpdateResponse, GovernmentExamUpdateWrite
-from app.api.student_exam_updates import _response
+from app.schemas.government_exam_update import (
+    GovernmentExamUpdateResponse,
+    GovernmentExamUpdateWrite,
+)
 
 router = APIRouter(prefix="/api/admin/exam-updates", tags=["Admin Exam Updates"])
 

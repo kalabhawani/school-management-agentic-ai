@@ -4,10 +4,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.api import faculty_batches, faculty_materials
+from app.api.admin_batches import (
+    router as admin_batches_router,
+)
 from app.api.admin_course_faculty import (
     router as admin_course_faculty_router,
 )
+from app.api.admin_course_materials import router as admin_course_materials_router
 from app.api.admin_courses import router as admin_courses_router
+from app.api.admin_exam_updates import router as admin_exam_updates_router
 from app.api.admin_faculty import router as admin_faculty_router
 from app.api.admin_faculty_profiles import (
     router as admin_faculty_profiles_router,
@@ -21,16 +26,11 @@ from app.api.faculty_courses import (
 from app.api.faculty_profile import router as faculty_profile_router
 from app.api.reviewer_auth import router as reviewer_auth_router
 from app.api.student_auth import router as student_auth_router
-from app.api.student_exam_updates import router as student_exam_updates_router
-from app.api.admin_exam_updates import router as admin_exam_updates_router
 from app.api.student_courses import router as student_courses_router
+from app.api.student_exam_updates import router as student_exam_updates_router
 from app.config import APP_NAME
 from app.database.connection import check_database_connection
 from app.llm.ollama_client import ollama_client
-from app.api.admin_batches import (
-    router as admin_batches_router,
-)
-from app.api.admin_course_materials import router as admin_course_materials_router
 
 app = FastAPI(
     title=APP_NAME,

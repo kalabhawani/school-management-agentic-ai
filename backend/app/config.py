@@ -1,4 +1,3 @@
-
 import os
 from pathlib import Path
 
@@ -8,7 +7,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 load_dotenv(PROJECT_ROOT / ".env")
 
-
+# Course material storage
 COURSE_MATERIAL_STORAGE_DIR = Path(
     os.getenv(
         "COURSE_MATERIAL_STORAGE_DIR",
@@ -16,42 +15,38 @@ COURSE_MATERIAL_STORAGE_DIR = Path(
     )
 ).resolve()
 
-# Conservative demo limits for free hosting. Values are bytes.
+# Upload limits (bytes)
 COURSE_MATERIAL_PDF_MAX_FILE_SIZE = int(
     os.getenv("COURSE_MATERIAL_PDF_MAX_FILE_SIZE", str(10 * 1024 * 1024))
 )
+
 COURSE_MATERIAL_VIDEO_MAX_FILE_SIZE = int(
     os.getenv("COURSE_MATERIAL_VIDEO_MAX_FILE_SIZE", str(200 * 1024 * 1024))
 )
+
 COURSE_MATERIAL_MAX_PDFS_PER_FACULTY = int(
-    os.getenv(
-        "COURSE_MATERIAL_MAX_PDFS_PER_FACULTY",
-        "5",
-    )
+    os.getenv("COURSE_MATERIAL_MAX_PDFS_PER_FACULTY", "5")
 )
+
 COURSE_MATERIAL_MAX_VIDEOS_PER_FACULTY = int(
-    os.getenv(
-        "COURSE_MATERIAL_MAX_VIDEOS_PER_FACULTY",
-        "5",
-    )
+    os.getenv("COURSE_MATERIAL_MAX_VIDEOS_PER_FACULTY", "5")
 )
+
 COURSE_MATERIAL_MAX_FILES_PER_FACULTY = int(
-    os.getenv(
-        "COURSE_MATERIAL_MAX_FILES_PER_FACULTY",
-        "10",
-    )
+    os.getenv("COURSE_MATERIAL_MAX_FILES_PER_FACULTY", "10")
 )
-# Backward-compatible aliases for code or deployments using the old names.
+
+# Backward-compatible aliases
 COURSE_MATERIAL_MAX_PDFS_PER_COURSE = COURSE_MATERIAL_MAX_PDFS_PER_FACULTY
 COURSE_MATERIAL_MAX_VIDEOS_PER_COURSE = COURSE_MATERIAL_MAX_VIDEOS_PER_FACULTY
 COURSE_MATERIAL_MAX_FILES_PER_COURSE = COURSE_MATERIAL_MAX_FILES_PER_FACULTY
-# Read at most the largest permitted file plus one byte.
+
 COURSE_MATERIAL_MAX_FILE_SIZE = max(
     COURSE_MATERIAL_PDF_MAX_FILE_SIZE,
     COURSE_MATERIAL_VIDEO_MAX_FILE_SIZE,
 )
 
-
+# Application
 APP_NAME = os.getenv(
     "APP_NAME",
     "School Management Agentic AI",
@@ -67,6 +62,10 @@ OLLAMA_MODEL = os.getenv(
     "qwen3:4b",
 )
 
+# Database configuration
+# DATABASE_URL is optional; individual settings are used as fallback.
+DATABASE_URL = os.getenv("DATABASE_URL", "")
+
 DATABASE_USER = os.getenv("DATABASE_USER", "school_admin")
 DATABASE_PASSWORD = os.getenv("DATABASE_PASSWORD", "Pass@123")
 DATABASE_HOST = os.getenv("DATABASE_HOST", "localhost")
@@ -74,9 +73,7 @@ DATABASE_PORT = os.getenv("DATABASE_PORT", "5432")
 DATABASE_NAME = os.getenv("DATABASE_NAME", "school_management")
 
 # JWT Authentication Configuration
-
 JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "")
-
 JWT_ALGORITHM = "HS256"
 
 ACCESS_TOKEN_EXPIRE_MINUTES = int(
@@ -87,6 +84,4 @@ REFRESH_TOKEN_EXPIRE_DAYS = int(
     os.getenv("REFRESH_TOKEN_EXPIRE_DAYS", "7")
 )
 
-COOKIE_SECURE = os.getenv(
-    "COOKIE_SECURE", "false"
-).lower() == "true"
+COOKIE_SECURE = os.getenv("COOKIE_SECURE", "false").lower() == "true"

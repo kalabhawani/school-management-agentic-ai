@@ -1,6 +1,6 @@
 
 from sqlalchemy import create_engine, text
-from sqlalchemy.engine import URL
+from sqlalchemy.engine import URL, make_url
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from app.config import (
@@ -8,17 +8,32 @@ from app.config import (
     DATABASE_NAME,
     DATABASE_PASSWORD,
     DATABASE_PORT,
+    DATABASE_URL,
     DATABASE_USER,
 )
 
-database_url = URL.create(
-    drivername="postgresql+psycopg",
-    username=DATABASE_USER,
-    password=DATABASE_PASSWORD,
-    host=DATABASE_HOST,
-    port=int(DATABASE_PORT),
-    database=DATABASE_NAME,
-)
+
+def build_database_url():
+    if DATABASE_URL:
+        url = make_url(DATABASE_URL)
+
+        # Use the psycopg 3 driver consistently.
+        if url.drivername in ("postgres", "postgresql") or url.drivername == "postgresql+psycopg2":
+            url = url.set(drivername="postgresql+psycopg")
+
+        return url
+
+    return URL.create(
+        drivername="postgresql+psycopg",
+        username=DATABASE_USER,
+        password=DATABASE_PASSWORD,
+        host=DATABASE_HOST,
+        port=int(DATABASE_PORT),
+        database=DATABASE_NAME,
+    )
+
+
+database_url = build_database_url()
 
 engine = create_engine(
     database_url,

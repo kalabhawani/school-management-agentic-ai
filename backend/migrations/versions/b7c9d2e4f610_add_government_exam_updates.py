@@ -6,8 +6,8 @@ Revises: f6a1c2d9e840
 
 from collections.abc import Sequence
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "b7c9d2e4f610"

@@ -3,6 +3,7 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 
+from app.api import admin_course_materials
 from app.core.reviewer_security import get_current_reviewer
 from app.database.connection import get_db
 from app.database.models import (
@@ -10,10 +11,10 @@ from app.database.models import (
     CourseBatch,
     CourseBatchStatus,
     CourseMaterial,
+    CourseMaterialStatus,
     User,
 )
 from app.main import app
-from app.api import admin_course_materials
 
 
 @pytest.fixture

@@ -16,9 +16,9 @@ from app.config import (
 )
 from app.database.models import (
     CourseBatch,
+    CourseBatchStatus,
     CourseMaterial,
     CourseMaterialStatus,
-    CourseBatchStatus,
     User,
 )
 

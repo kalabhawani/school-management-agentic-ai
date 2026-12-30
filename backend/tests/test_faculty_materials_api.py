@@ -13,8 +13,8 @@ from app.database.models import (
     Course,
     CourseBatch,
     CourseBatchStatus,
-    FacultyProfile,
     CourseMaterial,
+    FacultyProfile,
     User,
 )
 from app.database.models.faculty_profile import FacultyProfileStatus

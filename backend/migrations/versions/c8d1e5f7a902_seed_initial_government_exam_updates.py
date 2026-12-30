@@ -4,19 +4,19 @@ Revision ID: c8d1e5f7a902
 Revises: b7c9d2e4f610
 """
 
-from collections.abc import Sequence
-from datetime import date, datetime, timezone
 import uuid
+from collections.abc import Sequence
+from datetime import UTC, date, datetime
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 
 revision: str = "c8d1e5f7a902"
 down_revision: str | Sequence[str] | None = "b7c9d2e4f610"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
-VERIFIED_AT = datetime(2026, 12, 29, tzinfo=timezone.utc)
+VERIFIED_AT = datetime(2026, 12, 29, tzinfo=UTC)
 
 UPDATES = [
     {

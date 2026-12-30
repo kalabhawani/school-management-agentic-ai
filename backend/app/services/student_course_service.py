@@ -6,10 +6,6 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.config import COURSE_MATERIAL_STORAGE_DIR
-from app.services.course_service import (
-    get_published_course,
-    get_published_courses,
-)
 from app.database.models import (
     BatchPurchase,
     BatchPurchaseStatus,
@@ -20,6 +16,10 @@ from app.database.models import (
     CourseMaterialStatus,
     Enrollment,
     FacultyProfile,
+)
+from app.services.course_service import (
+    get_published_course,
+    get_published_courses,
 )
 
 
