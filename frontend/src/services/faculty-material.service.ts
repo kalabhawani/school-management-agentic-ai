@@ -31,11 +31,11 @@ export interface CourseMaterialUpload {
 }
 
 export const COURSE_MATERIAL_LIMITS = {
-  pdfBytes: 2 * 1024 * 1024,
-  videoBytes: 10 * 1024 * 1024,
-  pdfCount: 10,
+  pdfBytes: 10 * 1024 * 1024,
+  videoBytes: 200 * 1024 * 1024,
+  pdfCount: 5,
   videoCount: 5,
-  totalCount: 15,
+  totalCount: 10,
 } as const;
 
 export function getCourseMaterialType(file: File): "pdf" | "video" | null {
