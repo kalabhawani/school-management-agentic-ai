@@ -37,4 +37,7 @@ export interface BatchMaterial {
   review_comment: string | null;
   created_at: string;
   updated_at: string;
+  faculty_email?: string;
+  exam_title?: string;
+  course_name?: string | null;
 }
