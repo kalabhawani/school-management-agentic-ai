@@ -46,6 +46,42 @@ COURSE_MATERIAL_MAX_FILE_SIZE = max(
     COURSE_MATERIAL_VIDEO_MAX_FILE_SIZE,
 )
 
+# Object storage configuration
+STORAGE_PROVIDER = os.getenv("STORAGE_PROVIDER", "local").strip().lower()
+
+if STORAGE_PROVIDER not in {"local", "tigris"}:
+    raise ValueError(
+        "STORAGE_PROVIDER must be either 'local' or 'tigris'"
+    )
+
+TIGRIS_ENDPOINT_URL = os.getenv(
+    "TIGRIS_ENDPOINT_URL",
+    "https://t3.storage.dev",
+).rstrip("/")
+
+TIGRIS_REGION = os.getenv("TIGRIS_REGION", "auto")
+
+TIGRIS_BUCKET = os.getenv("TIGRIS_BUCKET", "")
+
+TIGRIS_ACCESS_KEY_ID = os.getenv("TIGRIS_ACCESS_KEY_ID", "")
+
+TIGRIS_SECRET_ACCESS_KEY = os.getenv(
+    "TIGRIS_SECRET_ACCESS_KEY",
+    "",
+)
+
+COURSE_MATERIAL_SIGNED_URL_EXPIRY = int(
+    os.getenv("COURSE_MATERIAL_SIGNED_URL_EXPIRY", "300")
+)
+
+# Demo storage safety limit: 4.5 GiB
+COURSE_MATERIAL_STORAGE_MAX_BYTES = int(
+    os.getenv(
+        "COURSE_MATERIAL_STORAGE_MAX_BYTES",
+        str(int(4.5 * 1024 * 1024 * 1024)),
+    )
+)
+
 # Application
 APP_NAME = os.getenv(
     "APP_NAME",
