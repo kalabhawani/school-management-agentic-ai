@@ -52,3 +52,34 @@ def preview_course_material(
     )
 
 
+
+
+@router.delete("/{material_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_course_material(
+    material_id: UUID,
+    reviewer: User = Depends(get_current_reviewer),
+    db: Session = Depends(get_db),
+):
+    material = _get_material(db, material_id)
+    root = COURSE_MATERIAL_STORAGE_DIR.resolve()
+    path = (root / material.storage_key).resolve()
+
+    if root not in path.parents:
+        raise HTTPException(status_code=400, detail="Invalid material storage path")
+
+    # Remove the database row first. If the transaction fails, the file remains intact.
+    try:
+        db.delete(material)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
+    # A missing file does not prevent an administrator from clearing its database entry.
+    try:
+        path.unlink(missing_ok=True)
+    except OSError as error:
+        raise HTTPException(
+            status_code=500,
+            detail="Material record was deleted, but its stored file could not be removed",
+        ) from error
