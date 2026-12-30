@@ -61,7 +61,7 @@ export default function FacultyCourseMaterials({ batchId }: { batchId: string })
       let issue = "";
       if (!kind) issue = "Only PDF and MP4 files are accepted.";
       else if (file.size > (kind === "pdf" ? COURSE_MATERIAL_LIMITS.pdfBytes : COURSE_MATERIAL_LIMITS.videoBytes)) {
-        issue = kind === "pdf" ? "PDF must be 2 MB or smaller." : "MP4 must be 10 MB or smaller.";
+        issue = kind === "pdf" ? "PDF must be 10 MB or smaller." : "MP4 must be 200 MB or smaller.";
       }
       return { id: `${file.name}-${file.size}-${Math.random()}`, file, title: file.name.replace(/\\.[^.]+$/, ""), description: "", error: issue };
     });
@@ -80,12 +80,12 @@ export default function FacultyCourseMaterials({ batchId }: { batchId: string })
       setError("Choose at least one valid PDF or MP4 file.");
       return;
     }
-    const currentPdf = materials.filter((m) => m.content_type === "application/pdf" && m.status !== "REJECTED").length;
-    const currentVideo = materials.filter((m) => m.content_type === "video/mp4" && m.status !== "REJECTED").length;
+    const currentPdf = materials.filter((m) => m.content_type === "application/pdf").length;
+    const currentVideo = materials.filter((m) => m.content_type === "video/mp4").length;
     const newPdf = valid.filter((item) => getCourseMaterialType(item.file) === "pdf").length;
     const newVideo = valid.filter((item) => getCourseMaterialType(item.file) === "video").length;
     if (currentPdf + newPdf > COURSE_MATERIAL_LIMITS.pdfCount || currentVideo + newVideo > COURSE_MATERIAL_LIMITS.videoCount || currentPdf + currentVideo + valid.length > COURSE_MATERIAL_LIMITS.totalCount) {
-      setError("Course limits: 10 PDFs, 5 videos and 15 materials total. Remove some selected files or upload fewer files.");
+      setError("Upload limits are 5 PDFs and 5 videos per faculty member across all assigned courses. Remove selected files or check your other courses; the server enforces your overall quota.");
       return;
     }
 
@@ -120,7 +120,7 @@ export default function FacultyCourseMaterials({ batchId }: { batchId: string })
       </div>
 
       <div className="mt-4 rounded-lg bg-blue-50 p-3 text-sm text-blue-900">
-        Demo limits: PDF up to 2 MB (10 per course), MP4 up to 10 MB (5 per course), 15 files total.
+        Faculty upload limits: PDF up to 10 MB each (5 total) and MP4 up to 200 MB each (5 total), shared across all assigned courses. Ask an administrator to remove old demo files when you need space.
       </div>
 
       <label className="mt-4 flex cursor-pointer flex-col items-center rounded-lg border-2 border-dashed border-slate-300 px-4 py-7 text-center hover:border-blue-400">
