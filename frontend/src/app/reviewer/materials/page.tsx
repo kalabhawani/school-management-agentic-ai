@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { reviewerApiFileRequest, reviewerApiRequest } from "@/lib/api";
 import { getCurrentReviewer, reviewerLogout } from "@/services/reviewer-auth.service";
@@ -102,7 +103,7 @@ export default function ReviewerMaterialsPage() {
   return (
     <main className="min-h-screen bg-slate-100">
       <header className="flex flex-wrap items-center justify-between gap-3 bg-white px-6 py-4 shadow-sm">
-        <div><h1 className="text-xl font-bold text-slate-900">Career Luv</h1><p className="text-sm text-slate-500">Storage management · {reviewer.email}</p></div>
+        <div><Image src="/brand/logo.webp" alt="Luv" width={128} height={56} priority className="h-12 w-32 object-contain object-left" /><p className="text-sm text-slate-500">Storage management · {reviewer.email}</p></div>
         <nav className="flex flex-wrap gap-2">
           <Link href="/reviewer/dashboard" className="rounded-lg border px-3 py-2 text-sm">Reviewer Dashboard</Link>
           <Link href="/reviewer/batches" className="rounded-lg border px-3 py-2 text-sm">Course Reviews</Link>
