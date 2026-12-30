@@ -67,19 +67,27 @@ def delete_course_material(
     if root not in path.parents:
         raise HTTPException(status_code=400, detail="Invalid material storage path")
 
-    # Remove the database row first. If the transaction fails, the file remains intact.
+    # Move the file aside first so a failed DB transaction can restore it.
+    quarantine_path = path.with_name(f".{path.name}.{material.id}.deleting")
+    moved_file = False
     try:
+        if path.exists():
+            path.replace(quarantine_path)
+            moved_file = True
         db.delete(material)
         db.commit()
     except Exception:
         db.rollback()
+        if moved_file and quarantine_path.exists():
+            quarantine_path.replace(path)
         raise
 
-    # A missing file does not prevent an administrator from clearing its database entry.
-    try:
-        path.unlink(missing_ok=True)
-    except OSError as error:
-        raise HTTPException(
-            status_code=500,
-            detail="Material record was deleted, but its stored file could not be removed",
-        ) from error
+    if moved_file:
+        try:
+            quarantine_path.unlink(missing_ok=True)
+        except OSError as error:
+            # The row is gone; report cleanup failure rather than silently claiming success.
+            raise HTTPException(
+                status_code=500,
+                detail="Material was removed from the catalogue, but temporary file cleanup failed",
+            ) from error
