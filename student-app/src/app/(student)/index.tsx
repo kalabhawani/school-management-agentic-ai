@@ -179,7 +179,7 @@ export default function StudentHomeScreen() {
                       <Image
                         source={localBannerFor(item.title)!}
                         resizeMode="contain"
-                        style={StyleSheet.absoluteFillObject}
+                        style={s.bannerImage}
                         onError={() => {
                           setFailedLocalBannerIds((current) => {
                             const next = new Set(current);
@@ -298,8 +298,8 @@ const s = StyleSheet.create({
   bannerSection: { marginBottom: 18 },
   bannerCard: { borderRadius: 10, overflow: 'hidden', backgroundColor: '#FFF' },
   bannerImageContainer: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#FFF' },
-  localBanner: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#FFF' },
-  bannerImage: { borderRadius: 10 },
+  localBanner: { width: '100%', height: '100%', alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFF' },
+  bannerImage: { width: '100%', height: '100%' },
   fallbackBanner: {
     flex: 1,
     justifyContent: 'flex-end',
