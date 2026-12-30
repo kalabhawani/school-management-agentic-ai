@@ -61,14 +61,13 @@ export default function LoginScreen() {
         <View style={styles.brandContainer}>
           <Image source={require('../../assets/brand/login-log.png')} style={styles.loginLogo} resizeMode="contain" />
 
-          <Text style={styles.brandName}>Career-Luv</Text>
           <Text style={styles.tagline}>
             Learn. Grow. Achieve.
           </Text>
         </View>
 
         <View style={styles.form}>
-          <Text style={styles.heading}>Welcome Back!</Text>
+          <Text style={styles.heading}>Student Login</Text>
           <Text style={styles.subtitle}>
             Sign in to continue your learning journey.
           </Text>
@@ -170,17 +169,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 35,
   },
-  loginLogo: { width: 210, height: 205, marginBottom: 15 },
-  brandName: {
-    fontSize: 21,
-    fontWeight: '800',
-    color: '#1E3A8A',
-    letterSpacing: 1.5,
-  },
+  loginLogo: { width: 210, height: 205, marginBottom: 0 },
   tagline: {
     fontSize: 13,
     color: '#64748B',
-    marginTop: 7,
+    marginTop: 0,
   },
   form: {
     width: '100%',
