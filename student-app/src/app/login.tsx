@@ -3,6 +3,7 @@ import { useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
+  Image,
   Platform,
   Pressable,
   StyleSheet,
@@ -58,11 +59,9 @@ export default function LoginScreen() {
     >
       <View style={styles.card}>
         <View style={styles.brandContainer}>
-          <View style={styles.logo}>
-            <Text style={styles.logoText}>A</Text>
-          </View>
+          <Image source={require('../../assets/brand/login-log.webp')} style={styles.loginLogo} resizeMode="contain" />
 
-          <Text style={styles.brandName}>Career Luv</Text>
+          <Text style={styles.brandName}>Career-Luv</Text>
           <Text style={styles.tagline}>
             Learn. Grow. Achieve.
           </Text>
@@ -171,20 +170,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 35,
   },
-  logo: {
-    width: 65,
-    height: 65,
-    borderRadius: 18,
-    backgroundColor: '#1E3A8A',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 15,
-  },
-  logoText: {
-    fontSize: 36,
-    fontWeight: 'bold',
-    color: '#FFFFFF',
-  },
+  loginLogo: { width: 210, height: 205, marginBottom: 15 },
   brandName: {
     fontSize: 21,
     fontWeight: '800',
