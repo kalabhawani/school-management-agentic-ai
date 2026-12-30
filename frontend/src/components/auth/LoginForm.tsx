@@ -54,13 +54,9 @@ export default function LoginForm() {
 
         <div className="mb-8 text-center">
 
-          <Image src="/brand/login-log.png" alt="Luv" width={248} height={244} priority className="mx-auto mb-5 h-auto w-52 object-contain" />
+          <Image src="/brand/login-log.png" alt="Luv" width={248} height={244} priority className="mx-auto h-auto w-52 object-contain" />
 
-          <h1 className="text-2xl font-bold text-slate-900">
-            Career-Luv
-          </h1>
-
-          <p className="mt-2 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-slate-500">
             Super Admin Portal
           </p>
 
