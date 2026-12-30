@@ -155,10 +155,6 @@ function FacultyLayoutContent({
       <header className="fixed inset-x-0 top-0 z-30 flex h-[72px] items-center justify-between border-b border-slate-200 bg-white px-4 shadow-sm md:px-7">
         <div className="flex min-w-0 items-center gap-3">
           <Image src="/brand/logo.png" alt="Luv" width={128} height={56} priority className="h-12 w-32 shrink-0 object-contain object-left" />
-          <div className="min-w-0">
-            <p className="truncate text-base font-bold text-slate-900">Career-Luv</p>
-            <p className="text-xs text-slate-500">Faculty Portal</p>
-          </div>
           <span className="ml-3 hidden border-l border-slate-200 pl-5 text-lg font-semibold text-slate-800 sm:inline">{pageTitle}</span>
         </div>
         <div className="flex items-center gap-3">
