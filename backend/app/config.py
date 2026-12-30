@@ -26,19 +26,19 @@ COURSE_MATERIAL_VIDEO_MAX_FILE_SIZE = int(
 COURSE_MATERIAL_MAX_PDFS_PER_FACULTY = int(
     os.getenv(
         "COURSE_MATERIAL_MAX_PDFS_PER_FACULTY",
-        os.getenv("COURSE_MATERIAL_MAX_PDFS_PER_COURSE", "5"),
+        "5",
     )
 )
 COURSE_MATERIAL_MAX_VIDEOS_PER_FACULTY = int(
     os.getenv(
         "COURSE_MATERIAL_MAX_VIDEOS_PER_FACULTY",
-        os.getenv("COURSE_MATERIAL_MAX_VIDEOS_PER_COURSE", "5"),
+        "5",
     )
 )
 COURSE_MATERIAL_MAX_FILES_PER_FACULTY = int(
     os.getenv(
         "COURSE_MATERIAL_MAX_FILES_PER_FACULTY",
-        os.getenv("COURSE_MATERIAL_MAX_FILES_PER_COURSE", "10"),
+        "10",
     )
 )
 # Backward-compatible aliases for code or deployments using the old names.
