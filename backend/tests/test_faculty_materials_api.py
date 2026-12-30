@@ -514,3 +514,18 @@ def test_reviewer_can_delete_material_and_stored_file(
     assert db_session.query(CourseMaterial).filter(
         CourseMaterial.id == material_id
     ).first() is None
+
+    # Removing the stored row frees a faculty upload slot.
+    headers = faculty_headers(client, faculty)
+    upload_response = client.post(
+        f"/api/faculty/batches/{batch.id}/materials",
+        headers=headers,
+        files={
+            "file": (
+                "replacement.pdf",
+                b"%PDF-1.7\\nReplacement",
+                "application/pdf",
+            )
+        },
+    )
+    assert upload_response.status_code == 201
