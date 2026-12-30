@@ -10,7 +10,6 @@ from app.database.models import (
     CourseBatch,
     CourseBatchStatus,
     CourseMaterial,
-    CourseMaterialStatus,
     User,
 )
 from app.main import app
