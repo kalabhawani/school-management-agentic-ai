@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 
 import { login } from "@/services/auth.service";
 
@@ -53,12 +54,10 @@ export default function LoginForm() {
 
         <div className="mb-8 text-center">
 
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-blue-600 text-2xl font-bold text-white">
-            S
-          </div>
+          <Image src="/brand/login-log.png" alt="Luv" width={248} height={244} priority className="mx-auto mb-5 h-auto w-52 object-contain" />
 
           <h1 className="text-2xl font-bold text-slate-900">
-            School Management
+            Career-Luv
           </h1>
 
           <p className="mt-2 text-sm text-slate-500">
