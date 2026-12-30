@@ -1,4 +1,3 @@
-
 from pathlib import Path, PurePosixPath
 
 from app.config import (
@@ -16,10 +15,23 @@ from app.config import (
 class StorageService:
     """Common storage interface for local filesystem and Tigris."""
 
-    def __init__(self):
+    def __init__(
+        self,
+        local_root: Path | str | None = None,
+    ):
         self.provider = STORAGE_PROVIDER
-        self.local_root = COURSE_MATERIAL_STORAGE_DIR.resolve()
+        self.local_root = Path(
+            local_root
+            if local_root is not None
+            else COURSE_MATERIAL_STORAGE_DIR
+        ).resolve()
+
         self._client = None
+
+        if self.provider not in {"local", "tigris"}:
+            raise RuntimeError(
+                f"Unsupported storage provider: {self.provider}"
+            )
 
         if self.provider == "tigris":
             required = {
@@ -30,7 +42,9 @@ class StorageService:
             }
 
             missing = [
-                name for name, value in required.items() if not value
+                name
+                for name, value in required.items()
+                if not value
             ]
 
             if missing:
@@ -71,7 +85,9 @@ class StorageService:
         ):
             raise ValueError("Invalid storage key")
 
-        path = (self.local_root / Path(*relative.parts)).resolve()
+        path = (
+            self.local_root / Path(*relative.parts)
+        ).resolve()
 
         if self.local_root not in path.parents:
             raise ValueError("Invalid storage location")
@@ -86,7 +102,10 @@ class StorageService:
     ) -> None:
         if self.provider == "local":
             path = self._local_path(key)
-            path.parent.mkdir(parents=True, exist_ok=True)
+            path.parent.mkdir(
+                parents=True,
+                exist_ok=True,
+            )
 
             with path.open("xb") as destination:
                 destination.write(content)
@@ -138,18 +157,31 @@ class StorageService:
             ExpiresIn=expires_in,
         )
 
-    def list_objects(self, prefix: str = "") -> list[dict]:
+    def list_objects(
+        self,
+        prefix: str = "",
+    ) -> list[dict]:
         if self.provider == "local":
-            root = self._local_path(prefix) if prefix else self.local_root
+            root = (
+                self._local_path(prefix)
+                if prefix
+                else self.local_root
+            )
 
             if not root.exists():
                 return []
 
-            files = root.rglob("*") if root.is_dir() else [root]
+            files = (
+                root.rglob("*")
+                if root.is_dir()
+                else [root]
+            )
 
             return [
                 {
-                    "key": path.relative_to(self.local_root).as_posix(),
+                    "key": path.relative_to(
+                        self.local_root
+                    ).as_posix(),
                     "size": path.stat().st_size,
                 }
                 for path in files
@@ -157,7 +189,10 @@ class StorageService:
             ]
 
         client = self._get_client()
-        paginator = client.get_paginator("list_objects_v2")
+        paginator = client.get_paginator(
+            "list_objects_v2"
+        )
+
         objects = []
 
         for page in paginator.paginate(
@@ -165,10 +200,12 @@ class StorageService:
             Prefix=prefix,
         ):
             for item in page.get("Contents", []):
-                objects.append({
-                    "key": item["Key"],
-                    "size": item["Size"],
-                })
+                objects.append(
+                    {
+                        "key": item["Key"],
+                        "size": item["Size"],
+                    }
+                )
 
         return objects
 
@@ -179,5 +216,7 @@ class StorageService:
         )
 
 
-def get_storage_service() -> StorageService:
-    return StorageService()
+def get_storage_service(
+    local_root: Path | str | None = None,
+) -> StorageService:
+    return StorageService(local_root=local_root)

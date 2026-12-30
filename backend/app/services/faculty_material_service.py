@@ -1,4 +1,4 @@
-
+import logging
 import re
 import uuid
 from pathlib import Path
@@ -21,6 +21,11 @@ from app.database.models import (
     CourseMaterialStatus,
     User,
 )
+from app.services.storage_service import get_storage_service
+
+
+logger = logging.getLogger(__name__)
+
 
 ALLOWED_MATERIAL_TYPES = {
     ".pdf": "application/pdf",
@@ -126,8 +131,12 @@ def upload_batch_material(
     )
     file_type_label = "PDF" if extension == ".pdf" else "MP4 video"
     expected_content_type = ALLOWED_MATERIAL_TYPES[extension]
+
     if content_type and content_type.lower() != expected_content_type:
-        raise ValueError("Uploaded MIME type does not match the file extension")
+        raise ValueError(
+            "Uploaded MIME type does not match the file extension"
+        )
+
     if len(content) > file_limit:
         limit_mb = file_limit / (1024 * 1024)
         raise ValueError(
@@ -135,12 +144,16 @@ def upload_batch_material(
         )
 
     # Lock the faculty row so simultaneous uploads cannot exceed the quota.
-    db.query(User).filter(User.id == faculty_id).with_for_update().one()
+    db.query(User).filter(
+        User.id == faculty_id
+    ).with_for_update().one()
+
     active_materials = (
         db.query(CourseMaterial)
         .filter(CourseMaterial.faculty_id == faculty_id)
         .all()
     )
+
     if len(active_materials) >= COURSE_MATERIAL_MAX_FILES_PER_COURSE:
         raise ValueError(
             f"A faculty member can have at most "
@@ -148,14 +161,17 @@ def upload_batch_material(
         )
 
     matching_type_count = sum(
-        1 for item in active_materials
+        1
+        for item in active_materials
         if item.content_type == ALLOWED_MATERIAL_TYPES[extension]
     )
+
     type_limit = (
         COURSE_MATERIAL_MAX_PDFS_PER_COURSE
         if extension == ".pdf"
         else COURSE_MATERIAL_MAX_VIDEOS_PER_COURSE
     )
+
     if matching_type_count >= type_limit:
         raise ValueError(
             f"A faculty member can have at most {type_limit} "
@@ -173,18 +189,7 @@ def upload_batch_material(
 
     clean_description = (description or "").strip() or None
 
-    storage_root = COURSE_MATERIAL_STORAGE_DIR.resolve()
     storage_key = f"{batch.id}/{uuid.uuid4().hex}{extension}"
-
-    target_path = (storage_root / storage_key).resolve()
-
-    if storage_root not in target_path.parents:
-        raise ValueError("Invalid storage location")
-
-    target_path.parent.mkdir(
-        parents=True,
-        exist_ok=True,
-    )
 
     material = CourseMaterial(
         course_id=batch.course_id,
@@ -199,9 +204,19 @@ def upload_batch_material(
         status=CourseMaterialStatus.PENDING,
     )
 
+    storage = get_storage_service(
+        local_root=COURSE_MATERIAL_STORAGE_DIR,
+    )
+
+    object_uploaded = False
+
     try:
-        with target_path.open("xb") as destination:
-            destination.write(content)
+        storage.put_bytes(
+            key=storage_key,
+            content=content,
+            content_type=ALLOWED_MATERIAL_TYPES[extension],
+        )
+        object_uploaded = True
 
         db.add(material)
         db.commit()
@@ -209,7 +224,16 @@ def upload_batch_material(
 
     except Exception:
         db.rollback()
-        target_path.unlink(missing_ok=True)
+
+        if object_uploaded:
+            try:
+                storage.delete_object(storage_key)
+            except Exception:
+                logger.exception(
+                    "Failed to clean up uploaded material object: %s",
+                    storage_key,
+                )
+
         raise
 
     return material

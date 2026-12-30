@@ -20,6 +20,7 @@ from app.database.models import (
 from app.database.models.faculty_profile import FacultyProfileStatus
 from app.main import app
 from app.services import faculty_material_service
+from app.services import storage_service
 
 TEST_JWT_SECRET = "test-secret-key-for-unit-tests-32bytes"
 
@@ -44,6 +45,12 @@ def client(db_session, tmp_path, monkeypatch):
         faculty_material_service,
         "COURSE_MATERIAL_STORAGE_DIR",
         tmp_path,
+    )
+
+    monkeypatch.setattr(
+        storage_service,
+        "STORAGE_PROVIDER",
+        "local",
     )
 
     def override_get_db():
