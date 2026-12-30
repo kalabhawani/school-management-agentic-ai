@@ -3,6 +3,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 
 import { facultyLogin } from "@/services/faculty-auth.service";
 import { getFacultyProfile } from "@/services/faculty-profile.service";
@@ -62,6 +63,7 @@ export default function FacultyLoginPage() {
     <main className="flex min-h-screen items-center justify-center bg-gray-50 px-4 py-12">
       <div className="w-full max-w-md rounded-xl bg-white p-8 shadow-lg">
         <div className="mb-8 text-center">
+          <Image src="/brand/login-log.png" alt="Luv" width={248} height={244} priority className="mx-auto mb-5 h-auto w-52 object-contain" />
           <h1 className="text-2xl font-bold text-gray-900">
             Faculty Login
           </h1>
