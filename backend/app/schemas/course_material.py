@@ -46,3 +46,10 @@ class CourseMaterialChangesRequest(BaseModel):
         min_length=3,
         max_length=2000,
     )
+
+
+
+class AdminCourseMaterialResponse(CourseMaterialResponse):
+    faculty_email: str
+    exam_title: str
+    course_name: str | None = None
