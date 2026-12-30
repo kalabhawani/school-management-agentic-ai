@@ -102,7 +102,7 @@ export default function ReviewerMaterialsPage() {
   return (
     <main className="min-h-screen bg-slate-100">
       <header className="flex flex-wrap items-center justify-between gap-3 bg-white px-6 py-4 shadow-sm">
-        <div><h1 className="text-xl font-bold text-slate-900">Career Luv</h1><p className="text-sm text-slate-500">Storage management</p></div>
+        <div><h1 className="text-xl font-bold text-slate-900">Career Luv</h1><p className="text-sm text-slate-500">Storage management · {reviewer.email}</p></div>
         <nav className="flex flex-wrap gap-2">
           <Link href="/reviewer/dashboard" className="rounded-lg border px-3 py-2 text-sm">Reviewer Dashboard</Link>
           <Link href="/reviewer/batches" className="rounded-lg border px-3 py-2 text-sm">Course Reviews</Link>
@@ -113,11 +113,11 @@ export default function ReviewerMaterialsPage() {
         <div><h2 className="text-2xl font-bold text-slate-900">Uploaded PDFs and Videos</h2><p className="mt-1 text-sm text-slate-600">Review storage usage and permanently remove demo files when a client demo is finished.</p></div>
         {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
         <div className="rounded-xl bg-white p-5 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3"><p className="font-semibold text-slate-900">{materials.length} stored files</p><button onClick={() => void loadMaterials().catch((err) => setError(err instanceof Error ? err.message : "Unable to refresh."))} className="rounded-lg border px-3 py-2 text-sm">Refresh list</button></div>
+          <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold text-slate-900">{materials.length} stored files</p><p className="mt-1 text-xs text-slate-500">Each faculty account can store up to 5 PDFs and 5 videos. Deleting a file permanently frees its slot.</p></div><button onClick={() => void loadMaterials().catch((err) => setError(err instanceof Error ? err.message : "Unable to refresh."))} className="rounded-lg border px-3 py-2 text-sm">Refresh list</button></div>
           {materials.length === 0 ? <p className="py-8 text-center text-sm text-slate-500">No uploaded materials found.</p> : (
             <div className="mt-4 space-y-3">
               {materials.map((item) => <article key={item.id} className="flex flex-col gap-3 rounded-lg border border-slate-200 p-4 md:flex-row md:items-center md:justify-between">
-                <div className="min-w-0"><p className="break-words font-semibold text-slate-900">{item.title}</p><p className="break-all text-sm text-slate-600">{item.original_filename}</p><p className="mt-1 text-xs text-slate-500">{item.content_type === "application/pdf" ? "PDF" : "MP4 video"} · {formatSize(item.file_size)} · {item.status.replaceAll("_", " ")} · Faculty ID: {item.faculty_id}</p></div>
+                <div className="min-w-0"><p className="break-words font-semibold text-slate-900">{item.title}</p><p className="break-all text-sm text-slate-600">{item.original_filename}</p><p className="mt-1 text-xs text-slate-500">{item.content_type === "application/pdf" ? "PDF" : "MP4 video"} · {formatSize(item.file_size)} · {item.status.replaceAll("_", " ")} · Faculty: {item.faculty_email || item.faculty_id} · Exam: {item.exam_title || "—"} · Course: {item.course_name || "Legacy / unassigned"}</p></div>
                 <div className="flex shrink-0 gap-2"><button disabled={busyId !== null} onClick={() => void openPreview(item)} className="rounded-lg border border-blue-200 px-3 py-2 text-sm text-blue-700 disabled:opacity-50">{busyId === item.id ? "Working..." : "Preview"}</button><button disabled={busyId !== null} onClick={() => void deleteMaterial(item)} className="rounded-lg border border-red-200 px-3 py-2 text-sm text-red-700 disabled:opacity-50">Delete permanently</button></div>
               </article>)}
             </div>
