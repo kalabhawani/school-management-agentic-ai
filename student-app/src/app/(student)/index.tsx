@@ -196,7 +196,7 @@ export default function StudentHomeScreen() {
                     <View style={s.localBanner}>
                       <Image
                         source={{ uri: item.banner_url.trim() }}
-                        contentFit="contain"
+                        resizeMode="contain"
                         style={StyleSheet.absoluteFillObject}
                         onError={() => {
                           setFailedRemoteBannerIds((current) => {
