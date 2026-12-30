@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { router } from 'expo-router';
-import { Image } from 'expo-image';
 import {
   ActivityIndicator,
+  Image,
   useWindowDimensions,
   FlatList,
   NativeScrollEvent,
@@ -62,6 +62,7 @@ export default function StudentHomeScreen() {
   const [error, setError] = useState<string | null>(null);
   const [bannerIndex, setBannerIndex] = useState(0);
   const [failedRemoteBannerIds, setFailedRemoteBannerIds] = useState<Set<string>>(() => new Set());
+  const [failedLocalBannerIds, setFailedLocalBannerIds] = useState<Set<string>>(() => new Set());
   const bannerListRef = useRef<FlatList<CourseResponse> | null>(null);
 
   // Every published Exam gets a place in the carousel. Exams without a
@@ -173,12 +174,19 @@ export default function StudentHomeScreen() {
                   },
                 ]}
                 >
-                  {localBannerFor(item.title) ? (
+                  {localBannerFor(item.title) && !failedLocalBannerIds.has(item.id) ? (
                     <View style={s.localBanner}>
                       <Image
                         source={localBannerFor(item.title)!}
-                        contentFit="contain"
+                        resizeMode="contain"
                         style={StyleSheet.absoluteFillObject}
+                        onError={() => {
+                          setFailedLocalBannerIds((current) => {
+                            const next = new Set(current);
+                            next.add(item.id);
+                            return next;
+                          });
+                        }}
                       />
                       <View style={s.bannerOverlay}>
                         <Text style={s.bannerAction}>Explore Courses  →</Text>
