@@ -62,6 +62,7 @@ export default function StudentHomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [bannerIndex, setBannerIndex] = useState(0);
+  const [failedRemoteBannerIds, setFailedRemoteBannerIds] = useState<Set<string>>(() => new Set());
   const bannerListRef = useRef<FlatList<CourseResponse> | null>(null);
 
   // Every published Exam gets a place in the carousel. Exams without a
@@ -173,12 +174,22 @@ export default function StudentHomeScreen() {
                   },
                 ]}
                 >
-                  {item.banner_url?.trim() ? (
+                  {item.banner_url?.trim() && !failedRemoteBannerIds.has(item.id) ? (
                     <ImageBackground
                       source={{ uri: item.banner_url.trim() }}
                       resizeMode="contain"
                       imageStyle={s.bannerImage}
                       style={s.bannerImageContainer}
+                      onError={() => {
+                        // Remote banner URLs may be unreachable from a device
+                        // (for example, a localhost URL or an HTTP-only host).
+                        // Fall back to the bundled Exam artwork instead of a blank card.
+                        setFailedRemoteBannerIds((current) => {
+                          const next = new Set(current);
+                          next.add(item.id);
+                          return next;
+                        });
+                      }}
                     >
                       <View style={s.bannerOverlay}>
                         <Text style={s.bannerEyebrow}>YOUR SUCCESS STARTS HERE</Text>
