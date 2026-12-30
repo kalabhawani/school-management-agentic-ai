@@ -115,7 +115,7 @@ export default function StudentHomeScreen() {
     }, 4500);
 
     return () => clearInterval(interval);
-  }, [bannerExams.length]);
+  }, [bannerExams.length, bannerWidth]);
 
   function openExam(exam: CourseResponse) {
     if (exam.title.trim().toLowerCase() === 'exam updates') {
@@ -165,7 +165,13 @@ export default function StudentHomeScreen() {
                 <TouchableOpacity
                   activeOpacity={0.9}
                   onPress={() => openExam(item)}
-                  style={s.bannerCard}
+                  style={[
+                  s.bannerCard,
+                  {
+                    width: bannerWidth,
+                    height: bannerHeight,
+                  },
+                ]}
                 >
                   {item.banner_url?.trim() ? (
                     <ImageBackground
@@ -275,7 +281,7 @@ const s = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 24 },
   greeting: { fontSize: 27, fontWeight: '500', color: '#171717', marginBottom: 12 },
   bannerSection: { marginBottom: 18 },
-  bannerCard: { width: bannerWidth, height: bannerHeight, borderRadius: 10, overflow: 'hidden', backgroundColor: '#FFF' },
+  bannerCard: { borderRadius: 10, overflow: 'hidden', backgroundColor: '#FFF' },
   bannerImageContainer: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#FFF' },
   localBanner: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#FFF' },
   bannerImage: { borderRadius: 10 },
