@@ -108,6 +108,13 @@ export default function ReviewerDashboardPage() {
             Course Reviews
           </Link>
 
+          <Link
+            href="/reviewer/materials"
+            className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+          >
+            Storage Management
+          </Link>
+
           <button
             onClick={handleLogout}
             disabled={loggingOut}
