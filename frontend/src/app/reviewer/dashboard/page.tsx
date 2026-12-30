@@ -4,7 +4,6 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import Image from "next/image";
 
 import {
   getCurrentReviewer,
@@ -78,7 +77,9 @@ export default function ReviewerDashboardPage() {
 
       <header className="flex flex-wrap items-center justify-between gap-4 bg-white px-8 py-5 shadow-sm">
         <div>
-          <Image src="/brand/logo.webp" alt="Luv" width={128} height={56} priority className="h-12 w-32 object-contain object-left" />
+          <h1 className="text-xl font-bold text-slate-900">
+            Career Luv
+          </h1>
 
           <p className="text-sm text-slate-500">
             Faculty Reviewer Dashboard
