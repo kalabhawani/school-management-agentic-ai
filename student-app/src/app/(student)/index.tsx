@@ -56,7 +56,7 @@ export default function StudentHomeScreen() {
   const { student } = useAuth();
   const { width: screenWidth } = useWindowDimensions();
   const bannerWidth = Math.max(0, screenWidth - 32);
-  const bannerHeight = Math.round(bannerWidth * 0.56);
+  const bannerHeight = Math.min(300, Math.round(bannerWidth * 0.56));
   const [exams, setExams] = useState<CourseResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
