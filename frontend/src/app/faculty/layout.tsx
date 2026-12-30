@@ -3,6 +3,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 
 import {
@@ -153,9 +154,9 @@ function FacultyLayoutContent({
     <div className="min-h-screen bg-slate-100">
       <header className="fixed inset-x-0 top-0 z-30 flex h-[72px] items-center justify-between border-b border-slate-200 bg-white px-4 shadow-sm md:px-7">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-700 text-lg font-bold text-white">T</div>
+          <Image src="/brand/logo.png" alt="Luv" width={128} height={56} priority className="h-12 w-32 shrink-0 object-contain object-left" />
           <div className="min-w-0">
-            <p className="truncate text-base font-bold text-slate-900">Training Academy</p>
+            <p className="truncate text-base font-bold text-slate-900">Career-Luv</p>
             <p className="text-xs text-slate-500">Faculty Portal</p>
           </div>
           <span className="ml-3 hidden border-l border-slate-200 pl-5 text-lg font-semibold text-slate-800 sm:inline">{pageTitle}</span>
