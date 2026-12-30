@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { Image } from 'expo-image';
 import {
   ActivityIndicator,
-  Dimensions,
+  useWindowDimensions,
   FlatList,
   ImageBackground,
   NativeScrollEvent,
@@ -21,7 +21,6 @@ import { studentCourseService } from '@/services/course.service';
 import type { CourseResponse } from '@/types/course';
 
 const burgundy = '#791A27';
-const bannerWidth = Dimensions.get('window').width - 32;
 
 function localBannerFor(title: string): number | null {
   const value = title.trim().toLowerCase();
@@ -55,6 +54,9 @@ function iconFor(label: string) {
 
 export default function StudentHomeScreen() {
   const { student } = useAuth();
+  const { width: screenWidth } = useWindowDimensions();
+  const bannerWidth = Math.max(0, screenWidth - 32);
+  const bannerHeight = Math.round(bannerWidth * 0.56);
   const [exams, setExams] = useState<CourseResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -168,7 +170,7 @@ export default function StudentHomeScreen() {
                   {item.banner_url?.trim() ? (
                     <ImageBackground
                       source={{ uri: item.banner_url.trim() }}
-                      resizeMode="cover"
+                      resizeMode="contain"
                       imageStyle={s.bannerImage}
                       style={s.bannerImageContainer}
                     >
@@ -182,7 +184,7 @@ export default function StudentHomeScreen() {
                     <View style={s.localBanner}>
                       <Image
                         source={localBannerFor(item.title)!}
-                        contentFit="cover"
+                        contentFit="contain"
                         style={StyleSheet.absoluteFillObject}
                       />
                       <View style={s.bannerOverlay}>
@@ -273,9 +275,9 @@ const s = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 24 },
   greeting: { fontSize: 27, fontWeight: '500', color: '#171717', marginBottom: 12 },
   bannerSection: { marginBottom: 18 },
-  bannerCard: { width: bannerWidth, height: 190, borderRadius: 10, overflow: 'hidden' },
-  bannerImageContainer: { flex: 1, justifyContent: 'flex-end' },
-  localBanner: { flex: 1, justifyContent: 'flex-end' },
+  bannerCard: { width: bannerWidth, height: bannerHeight, borderRadius: 10, overflow: 'hidden', backgroundColor: '#FFF' },
+  bannerImageContainer: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#FFF' },
+  localBanner: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#FFF' },
   bannerImage: { borderRadius: 10 },
   fallbackBanner: {
     flex: 1,
