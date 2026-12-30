@@ -197,7 +197,7 @@ export default function StudentHomeScreen() {
                       <Image
                         source={{ uri: item.banner_url.trim() }}
                         resizeMode="contain"
-                        style={StyleSheet.absoluteFillObject}
+                        style={s.bannerImage}
                         onError={() => {
                           setFailedRemoteBannerIds((current) => {
                             const next = new Set(current);
