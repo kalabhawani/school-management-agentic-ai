@@ -5,7 +5,6 @@ import {
   ActivityIndicator,
   useWindowDimensions,
   FlatList,
-  ImageBackground,
   NativeScrollEvent,
   NativeSyntheticEvent,
   RefreshControl,
@@ -174,30 +173,7 @@ export default function StudentHomeScreen() {
                   },
                 ]}
                 >
-                  {item.banner_url?.trim() && !failedRemoteBannerIds.has(item.id) ? (
-                    <ImageBackground
-                      source={{ uri: item.banner_url.trim() }}
-                      resizeMode="contain"
-                      imageStyle={s.bannerImage}
-                      style={s.bannerImageContainer}
-                      onError={() => {
-                        // Remote banner URLs may be unreachable from a device
-                        // (for example, a localhost URL or an HTTP-only host).
-                        // Fall back to the bundled Exam artwork instead of a blank card.
-                        setFailedRemoteBannerIds((current) => {
-                          const next = new Set(current);
-                          next.add(item.id);
-                          return next;
-                        });
-                      }}
-                    >
-                      <View style={s.bannerOverlay}>
-                        <Text style={s.bannerEyebrow}>YOUR SUCCESS STARTS HERE</Text>
-                        <Text style={s.bannerTitle} numberOfLines={2}>{item.title}</Text>
-                        <Text style={s.bannerAction}>Explore Courses  →</Text>
-                      </View>
-                    </ImageBackground>
-                  ) : localBannerFor(item.title) ? (
+                  {localBannerFor(item.title) ? (
                     <View style={s.localBanner}>
                       <Image
                         source={localBannerFor(item.title)!}
@@ -205,6 +181,26 @@ export default function StudentHomeScreen() {
                         style={StyleSheet.absoluteFillObject}
                       />
                       <View style={s.bannerOverlay}>
+                        <Text style={s.bannerAction}>Explore Courses  →</Text>
+                      </View>
+                    </View>
+                  ) : item.banner_url?.trim() && !failedRemoteBannerIds.has(item.id) ? (
+                    <View style={s.localBanner}>
+                      <Image
+                        source={{ uri: item.banner_url.trim() }}
+                        contentFit="contain"
+                        style={StyleSheet.absoluteFillObject}
+                        onError={() => {
+                          setFailedRemoteBannerIds((current) => {
+                            const next = new Set(current);
+                            next.add(item.id);
+                            return next;
+                          });
+                        }}
+                      />
+                      <View style={s.bannerOverlay}>
+                        <Text style={s.bannerEyebrow}>YOUR SUCCESS STARTS HERE</Text>
+                        <Text style={s.bannerTitle} numberOfLines={2}>{item.title}</Text>
                         <Text style={s.bannerAction}>Explore Courses  →</Text>
                       </View>
                     </View>
