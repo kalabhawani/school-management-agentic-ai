@@ -408,3 +408,52 @@ def test_faculty_cannot_list_another_facultys_batch(
     )
 
     assert response.status_code == 404
+
+
+def test_pdf_limit_is_shared_across_facultys_courses(client, db_session):
+    faculty = create_faculty(db_session)
+    first_batch = create_batch(db_session, faculty)
+    second_batch = create_batch(db_session, faculty)
+    headers = faculty_headers(client, faculty)
+
+    for index in range(5):
+        batch = first_batch if index % 2 == 0 else second_batch
+        response = client.post(
+            f"/api/faculty/batches/{batch.id}/materials",
+            headers=headers,
+            files={"file": (f"lesson-{index}.pdf", b"%PDF-1.7\\nLesson", "application/pdf")},
+        )
+        assert response.status_code == 201
+
+    response = client.post(
+        f"/api/faculty/batches/{second_batch.id}/materials",
+        headers=headers,
+        files={"file": ("sixth.pdf", b"%PDF-1.7\\nLesson", "application/pdf")},
+    )
+    assert response.status_code == 400
+    assert "at most 5 PDF documents" in response.json()["detail"]
+
+
+def test_video_limit_is_shared_across_facultys_courses(client, db_session):
+    faculty = create_faculty(db_session)
+    first_batch = create_batch(db_session, faculty)
+    second_batch = create_batch(db_session, faculty)
+    headers = faculty_headers(client, faculty)
+    video = b"\\x00\\x00\\x00\\x18ftypisom"
+
+    for index in range(5):
+        batch = first_batch if index % 2 == 0 else second_batch
+        response = client.post(
+            f"/api/faculty/batches/{batch.id}/materials",
+            headers=headers,
+            files={"file": (f"lesson-{index}.mp4", video, "video/mp4")},
+        )
+        assert response.status_code == 201
+
+    response = client.post(
+        f"/api/faculty/batches/{second_batch.id}/materials",
+        headers=headers,
+        files={"file": ("sixth.mp4", video, "video/mp4")},
+    )
+    assert response.status_code == 400
+    assert "at most 5 MP4 videos" in response.json()["detail"]
