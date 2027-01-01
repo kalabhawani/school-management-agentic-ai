@@ -1,0 +1,52 @@
+{
+  "name": "career-luv-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Career-Luv desktop shell for the existing Next.js dashboard",
+  "main": "main.cjs",
+  "scripts": {
+    "dev": "concurrently -k \"npm:dev:dashboard\" \"npm:dev:electron\"",
+    "dev:dashboard": "npm --prefix ../frontend run dev",
+    "dev:electron": "wait-on http://localhost:3000 && electron .",
+    "start": "electron .",
+    "dist:mac": "electron-builder --mac dmg zip",
+    "dist:win": "electron-builder --win nsis",
+    "dist:linux": "electron-builder --linux AppImage",
+    "dist": "electron-builder"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "electron": "^39.2.7",
+    "electron-builder": "^26.0.12",
+    "wait-on": "^8.0.4"
+  },
+  "build": {
+    "appId": "com.careerluv.desktop",
+    "productName": "Career-Luv",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "package.json"
+    ],
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.education"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Education"
+    }
+  }
+}
