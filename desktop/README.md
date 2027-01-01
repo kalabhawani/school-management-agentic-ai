@@ -17,13 +17,7 @@ npm install
 npm run dev
 ```
 
-This starts the existing Next.js dashboard from `../frontend` and opens it in Electron at `http://localhost:3000`.
-
-Alternatively, run the dashboard separately and launch Electron:
-
-```bash
-npm run dev:electron
-```
+The launcher first checks `http://localhost:3000`. If a dashboard is already responding there, it reuses that server. Otherwise, it starts the Next.js dashboard from `../frontend` on port 3000, waits for it to respond, and then opens Electron. When Electron exits, a dashboard process started by this launcher is stopped; a dashboard that was already running is left untouched.
 
 ## Dashboard URL
 
