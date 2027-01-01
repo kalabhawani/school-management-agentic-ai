@@ -5,7 +5,7 @@
   "description": "Career-Luv desktop shell for the existing Next.js dashboard",
   "main": "main.cjs",
   "scripts": {
-    "dev": "concurrently -k \"npm:dev:dashboard\" \"npm:dev:electron\"",
+    "dev": "node dev.cjs",
     "dev:dashboard": "npm --prefix ../frontend run dev",
     "dev:electron": "wait-on http://localhost:3000 && electron .",
     "start": "electron .",
