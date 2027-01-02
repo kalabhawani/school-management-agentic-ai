@@ -36,10 +36,13 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
     setLoggingOut(true);
     try {
       await logout();
-      router.replace("/");
     } catch (error) {
-      console.error("Logout failed:", error);
-      setLoggingOut(false);
+      // Always end the local desktop session, even if the remote
+      // refresh-cookie revocation request cannot reach the API.
+      console.error("Remote logout failed; clearing the local session:", error);
+    } finally {
+      router.replace("/");
+      router.refresh();
     }
   }
 
