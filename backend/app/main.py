@@ -40,7 +40,12 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
+        # Local Next.js dashboard / Electron development
         "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://localhost:3210",
+        "http://127.0.0.1:3210",
+        # Expo / mobile development
         "http://localhost:8081",
         "http://127.0.0.1:8081",
         "http://10.67.144.10:8081",
