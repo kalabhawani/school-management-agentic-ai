@@ -24,7 +24,9 @@ jobs:
             os: macos-latest
             command: dist:mac
             artifact: career-luv-macos
-            files: desktop/release/*.dmg\ndesktop/release/*.zip
+            files: |
+              desktop/release/*.dmg
+              desktop/release/*.zip
           - name: Windows EXE
             os: windows-latest
             command: dist:win
