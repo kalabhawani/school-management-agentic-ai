@@ -54,7 +54,7 @@ async function startBundledDashboard() {
   dashboardUrl = "http://localhost:" + port;
   dashboardProcess = spawn(process.execPath, [serverFile], {
     cwd: frontendDir,
-    env: { ...process.env, NODE_ENV: "production", HOSTNAME: "0.0.0.0", PORT: String(port) },
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", NODE_ENV: "production", HOSTNAME: "0.0.0.0", PORT: String(port) },
     stdio: "ignore",
     windowsHide: true,
   });
