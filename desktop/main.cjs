@@ -2,6 +2,7 @@ const { app, BrowserWindow, shell } = require("electron");
 const path = require("node:path");
 
 const isDev = !app.isPackaged;
+const appIconPath = path.join(__dirname, "assets", "career-luv.png");
 const dashboardUrl =
   process.env.CAREER_LUV_DASHBOARD_URL ||
   (isDev ? "http://localhost:3000" : "http://localhost:3000");
@@ -26,6 +27,7 @@ function createWindow() {
     minHeight: 700,
     show: false,
     backgroundColor: "#f8fafc",
+    icon: appIconPath,
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
       nodeIntegration: false,
@@ -61,6 +63,10 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  if (process.platform === "darwin" && app.dock) {
+    app.dock.setIcon(appIconPath);
+  }
+
   createWindow();
 
   app.on("activate", () => {

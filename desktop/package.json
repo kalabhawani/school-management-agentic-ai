@@ -27,7 +27,8 @@
     "files": [
       "main.cjs",
       "preload.cjs",
-      "package.json"
+      "package.json",
+      "assets/**/*"
     ],
     "mac": {
       "target": [
@@ -45,7 +46,8 @@
       "target": [
         "AppImage"
       ],
-      "category": "Education"
+      "category": "Education",
+      "icon": "assets/career-luv.png"
     }
   }
 }
