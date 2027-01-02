@@ -1,14 +1,13 @@
 # Career-Luv Desktop
 
-Electron shell for the existing Career-Luv Next.js dashboard. This first phase does not duplicate frontend pages, API services, authentication, or backend functionality.
+Electron desktop application containing the Next.js dashboard locally. The installer does not require a deployed frontend. It connects to the existing FastAPI backend and its configured database/storage services.
 
 ## Requirements
 
-- Node.js 20.9 or newer (use the same supported Node version as the frontend)
+- Node.js 20.9 or newer
 - npm
-- The repository's frontend dependencies installed
 
-## Run locally
+## Run in development
 
 From this directory:
 
@@ -17,36 +16,42 @@ npm install
 npm run dev
 ```
 
-The launcher first checks `http://localhost:3000`. If a dashboard is already responding there, it reuses that server. Otherwise, it starts the Next.js dashboard from `../frontend` on port 3000, waits for it to respond, and then opens Electron. When Electron exits, a dashboard process started by this launcher is stopped; a dashboard that was already running is left untouched.
+The development launcher reuses an existing dashboard on localhost:3000 or starts the Next.js development server from ../frontend.
 
-## Dashboard URL
+## Build installers locally
 
-The desktop shell reads `CAREER_LUV_DASHBOARD_URL`.
-
-- Development default: `http://localhost:3000`
-- Packaged app default: `http://localhost:3000` until the production dashboard URL is configured.
-
-For a production build, set `CAREER_LUV_DASHBOARD_URL` to the deployed HTTPS dashboard URL in the environment used to launch the build/app. Do not put secrets in this variable. We will set the real URL after the dashboard hosting URL is finalized.
-
-The dashboard continues to call the existing FastAPI backend using its current API configuration. Electron does not bypass browser CORS or cookie rules; production authentication must be verified against the actual dashboard and API origins before release.
-
-## Build installers
-
-Run on the target operating system:
+Install frontend and desktop dependencies, then build on the matching operating system:
 
 ```bash
+cd frontend && npm install
+cd ../desktop && npm install
 npm run dist:mac
 npm run dist:win
-npm run dist:linux
 ```
 
-Build output is written to `desktop/release/`. Native installers should be built on their respective operating systems (or a supported CI runner).
+The packaging script creates a Next.js standalone production build, copies its static assets into the standalone server folder, and packages that server with Electron. The installed app starts the dashboard on a loopback-only local port and shuts it down when the app exits.
 
-## Security notes
+The frontend API URL is compiled into the Next.js build. It defaults to:
 
-- Node integration is disabled.
-- Context isolation, sandboxing, and web security are enabled.
-- The preload script exposes no Node APIs.
-- Navigation is restricted to the configured dashboard origin; HTTPS links to other sites open in the system browser.
+```
+https://school-management-agentic-ai.onrender.com
+```
 
-This is an online desktop wrapper. It requires network access to the dashboard and API.
+Override it with NEXT_PUBLIC_API_BASE_URL before building if the backend URL changes. This is a public API endpoint, not a secret.
+
+## Build using GitHub Actions
+
+The workflow `.github/workflows/career-luv-desktop.yml` runs on pushes to this branch when desktop/frontend files change, or manually via Actions → Build Career-Luv Desktop Installers → Run workflow.
+
+It builds on native macOS and Windows runners and uploads:
+- `career-luv-macos`: DMG and ZIP
+- `career-luv-windows`: Windows setup EXE
+
+Download the artifacts from the completed workflow run.
+
+## Important
+
+- No frontend hosting is required.
+- The desktop app still requires internet access for the hosted API and remote file storage.
+- macOS and Windows installers are built on their respective native runners.
+- Node integration remains disabled; context isolation, sandboxing, and web security remain enabled.

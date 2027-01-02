@@ -1,0 +1,58 @@
+name: Build Career-Luv Desktop Installers
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/career-luv-electron-desktop
+    paths:
+      - "desktop/**"
+      - "frontend/**"
+      - ".github/workflows/career-luv-desktop.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS DMG
+            os: macos-latest
+            command: dist:mac
+            artifact: career-luv-macos
+            files: desktop/release/*.dmg\ndesktop/release/*.zip
+          - name: Windows EXE
+            os: windows-latest
+            command: dist:win
+            artifact: career-luv-windows
+            files: desktop/release/*.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm install
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: npm install
+      - name: Build installer
+        working-directory: desktop
+        run: npm run ${{ matrix.command }}
+        env:
+          NEXT_PUBLIC_API_BASE_URL: https://school-management-agentic-ai.onrender.com
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+          retention-days: 30
