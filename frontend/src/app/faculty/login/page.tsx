@@ -60,7 +60,15 @@ export default function FacultyLoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gray-50 px-4 py-12">
+    <main className="relative flex min-h-screen items-center justify-center bg-gray-50 px-4 py-12">
+      <div className="absolute right-6 top-6 z-10 inline-flex rounded-full border border-slate-200 bg-white p-1 shadow-sm" role="group" aria-label="Choose login type">
+        <button type="button" aria-pressed={false} onClick={() => router.replace("/")} className="rounded-full bg-transparent px-5 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100">
+          Admin Login
+        </button>
+        <button type="button" aria-pressed={true} className="rounded-full bg-blue-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-blue-700">
+          Faculty Login
+        </button>
+      </div>
       <div className="w-full max-w-md rounded-xl bg-white p-8 shadow-lg">
         <div className="mb-8 text-left">
           <Image src="/brand/login-log.png" alt="Luv" width={248} height={244} priority className="mx-auto mb-5 h-auto w-52 object-contain" />
